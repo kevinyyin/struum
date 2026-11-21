@@ -22,6 +22,7 @@ const file = {
     if (opts.ifMatch && (now === null || tag(now) !== opts.ifMatch)) {
       throw Object.assign(new Error("Precondition failed"), {name: "BlobPreconditionFailedError"});
     }
+    if (opts.allowOverwrite === false && now !== null) throw new Error("This blob already exists");
     await writeFile(`${FILE}.tmp`, text);
     await rename(`${FILE}.tmp`, FILE);
     return {etag: tag(text)};

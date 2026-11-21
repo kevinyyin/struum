@@ -104,3 +104,20 @@ test("playlists are validated before they are saved", async () => {
   assert.equal((await GET(req("https://x/api/playlists"))).status, 401);
   assert.equal((await PUT(req("https://x/api/playlists", null, { method: "PUT", body: "[]" }))).status, 401);
 });
+
+test("a failed read never lets a playlist save replace what is stored", async () => {
+  const { readPlaylists, writePlaylists } = await import("../api/_playlists.js");
+  let stored = JSON.stringify([{ id: "a", name: "Old list", songs: ["CGj85pVzRJs"] }]);
+  const io = {
+    get: async () => { throw new Error("store unavailable"); }, // an outage, or the free plan's monthly cap
+    put: async (_path, data, opts) => {
+      if (opts.allowOverwrite === false && stored !== null) throw new Error("This blob already exists");
+      stored = data;
+      return { etag: "1" };
+    },
+  };
+  const seen = await readPlaylists(io);
+  assert.deepEqual(seen, { playlists: [], etag: null });
+  assert.deepEqual(await writePlaylists([{ id: "b", name: "New", songs: [] }], seen.etag, io), { conflict: true });
+  assert.match(stored, /Old list/);
+});

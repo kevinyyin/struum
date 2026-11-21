@@ -10,7 +10,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
@@ -145,6 +146,19 @@ def queue_loop() -> None:
 
 if os.environ.get("BLOB_READ_WRITE_TOKEN") and shutil.which("node"):
     threading.Thread(target=queue_loop, daemon=True).start()
+
+
+# No login here, so only this machine's own page may use the server: a foreign Host header means DNS rebinding
+# (another site's name pointed at 127.0.0.1), a foreign Origin on a write means another site posting a form.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@app.middleware("http")
+async def same_origin_writes(request, call_next):
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD") and origin is not None and origin != f"{request.url.scheme}://{request.headers.get('host')}":
+        return JSONResponse({"detail": "Only Strum's own page can change songs."}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")

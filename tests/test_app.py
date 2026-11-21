@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import app as app_module
 import pipeline
 
-client = TestClient(app_module.app)
+client = TestClient(app_module.app, base_url="http://127.0.0.1:8000")
 SONG = {"url": "https://youtu.be/abc"}
 
 
@@ -335,3 +335,16 @@ def test_remake_forces_the_pipeline_and_blocks_delete_meanwhile(monkeypatch, tmp
     assert seen == [{"url": "https://www.youtube.com/watch?v=" + vid, "artist": "A", "title": "T", "art": "", "force": True}]
     assert client.post("/api/songs/zzzzzzzzzzz/remake").status_code == 404
     assert client.delete(f"/api/songs/{vid}").status_code == 200  # finished: it can go
+
+
+def test_other_sites_cannot_use_the_local_server(monkeypatch):
+    monkeypatch.setattr(pipeline, "run", lambda request, progress: {})
+    body = {"url": "https://youtu.be/CGj85pVzRJs"}
+    # DNS rebinding: another site's name pointed at 127.0.0.1
+    assert client.get("/api/library", headers={"Host": "evil.example:8000"}).status_code == 400
+    # a form or fetch posted from another site
+    assert client.post("/api/songs", json=body, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/songs/CGj85pVzRJs/remake", headers={"Origin": "null"}).status_code == 403
+    # Strum's own page still works, under either local name
+    wait_done(client.post("/api/songs", json=body, headers={"Origin": "http://127.0.0.1:8000"}).json()["id"])
+    assert client.get("/api/library", headers={"Host": "localhost:8000"}).status_code == 200

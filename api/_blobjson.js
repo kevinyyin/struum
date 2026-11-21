@@ -2,7 +2,8 @@
 import {get, put} from "@vercel/blob";
 
 export const blob = {get, put};
-export const isConflict = (e) => /precondition/i.test(`${e?.name} ${e?.message}`);
+// A changed ETag, or a create-only write that found the document already there.
+export const isConflict = (e) => /precondition|already exists/i.test(`${e?.name} ${e?.message}`);
 
 // {value, etag}: value is null when the document is missing or unreadable.
 export async function loadJson(path, io = blob) {
@@ -15,8 +16,9 @@ export async function loadJson(path, io = blob) {
 }
 
 // Returns the new ETag. Throws (isConflict) when the document changed since `etag` was read.
+// No etag means create only: a failed read also gives no etag, and must not let a write replace what is there.
 export async function saveJson(path, value, etag, io = blob) {
   const r = await io.put(path, JSON.stringify(value), {access: "private", addRandomSuffix: false, allowOverwrite: true,
-    contentType: "application/json; charset=utf-8", ...(etag ? {ifMatch: etag} : {})});
+    contentType: "application/json; charset=utf-8", ...(etag ? {ifMatch: etag} : {allowOverwrite: false})});
   return r?.etag ?? null;
 }
