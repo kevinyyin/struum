@@ -36,13 +36,14 @@ body.booting > * { visibility: hidden; } /* until the first library answer says 
 .nav svg { width: 16px; height: 16px; flex: none; }
 .paste { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 3px 0 10px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); }
 .paste:focus-within { border-color: var(--ink-4); }
+.paste:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 1px; }
 .paste input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 12.5px; }
 .paste input::placeholder { color: var(--ink-2); }
 .paste button { border: 0; font-weight: 600; font-size: 11.5px; color: var(--rose); background: var(--honey-tint); padding: 5px 8px; border-radius: 7px; white-space: nowrap; }
 .paste button:hover { background: var(--honey-line); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 .group { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; font-weight: 600; color: var(--ink-2); padding: 0 6px; margin-bottom: 4px; }
-.group a { color: var(--ink-3); text-decoration: none; font-weight: 500; }
+.group a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
 .fold { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 4px 2px 0; margin-left: -2px; font: inherit; color: inherit; border-radius: 6px; }
 .fold:hover { color: var(--ink); }
 .fold svg { width: 10px; height: 10px; transition: transform .2s var(--ease); }
@@ -61,7 +62,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .art { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--line-soft); display: block; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
 .dot.busy { background: var(--honey); animation: breathe 1.6s var(--ease) infinite; }
-.side-note { font-size: 11.5px; color: var(--ink-3); padding: 0 6px; }
+.side-note { font-size: 11.5px; color: var(--ink-2); padding: 0 6px; }
 .side-note button { border: 0; background: var(--honey-tint); color: var(--rose); font-weight: 600; font-size: 11.5px; padding: 5px 9px; border-radius: 8px; margin-top: 2px; }
 
 /* main column */
@@ -115,7 +116,7 @@ button.pill:hover { border-color: var(--ink-4); }
 .shape svg g > circle, .shape svg g > path, .shape svg g > line[stroke-width="4.5"] { stroke: var(--ink); } /* open, muted and the nut */
 .shape svg > line { stroke: var(--ink); }
 .shape svg > circle, .shape svg text { fill: var(--ink); }
-.shape .none { width: 56px; height: 58px; display: grid; place-items: center; color: var(--ink-4); font-size: 10.5px; text-align: center; }
+.shape .none { width: 56px; height: 58px; display: grid; place-items: center; color: var(--ink-2); font-size: 10.5px; text-align: center; }
 .strum { margin: 16px 0 2px; display: grid; gap: 4px; }
 .strum b { font-size: 17px; letter-spacing: 0.08em; white-space: pre; }
 .strum span { color: var(--ink-2); }
@@ -167,7 +168,8 @@ button.pill:hover { border-color: var(--ink-4); }
 }
 
 /* lists: your songs, spotify */
-.list { list-style: none; padding: 0; margin-top: 8px; }
+.list { list-style: none; padding: 0; margin: 8px -8px 0; } /* rows are padded 8px: covers line up with the title */
+.list > .empty { margin-inline: 8px; }
 .item { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 8px; border-radius: 11px; cursor: pointer; text-decoration: none; color: inherit; }
 .item + .item { box-shadow: 0 -1px 0 var(--line-soft); }
 .item:hover, .item:focus-within { background: var(--paper); box-shadow: 0 0 0 1px var(--line-soft); }
@@ -266,7 +268,7 @@ body.editing-chords main::after { display: none; }
 .editing-chords #sheet .row.bare .c { display: flex; }
 .editing-chords #sheet .w { cursor: copy; border-radius: 6px; }
 .editing-chords #sheet .w:hover { background: rgb(243 226 194 / 0.5); }
-.editing-chords #sheet .chord { cursor: pointer; box-shadow: inset 0 0 0 1px var(--ink-4); background: var(--paper); color: var(--ink-2); transform: none; }
+.editing-chords #sheet .chord { flex: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--ink-4); background: var(--paper); color: var(--ink-2); transform: none; }
 .editing-chords #sheet .chord.changed { box-shadow: inset 0 0 0 1.5px var(--honey); background: var(--honey-tint); color: var(--rose); }
 .editing-chords #sheet .chord.sel { background: var(--teal); color: var(--paper); box-shadow: none; }
 .chord.add { display: inline-grid; place-items: center; border: 0; font: 600 12px/1 var(--ui); padding: 5px 8px; border-radius: 7px; background: transparent; color: var(--ink-3); outline: 1px dashed var(--ink-4); outline-offset: -1px; cursor: pointer; }
@@ -352,7 +354,8 @@ body:not(.playing-view) main::after { display: none; }
 .cover.new svg { width: 26px; height: 26px; }
 .shelf.big .card, .shelf.big .cover { width: 150px; }
 .shelf.big .cover { height: 150px; }
-.home .list { margin-top: 0; }
+.home .list { margin: 0; }
+.home .list > .empty { margin-inline: 0; }
 #home-results { margin-top: 12px; }
 .home .item { grid-template-columns: 58px 1fr auto; gap: 14px; padding: 6px 0; }
 .home .item + .item, .home li + li .item { box-shadow: none; }
@@ -360,6 +363,8 @@ body:not(.playing-view) main::after { display: none; }
 .home .item b { font-size: 17px; font-weight: 500; }
 .home .item span.who { font-size: 14px; }
 .chev { color: var(--ink-4); display: grid; }
+#home-making span.who { white-space: normal; } /* why a song failed has to be readable */
+#home-making div.item { cursor: default; background: none; box-shadow: none; } /* waiting or failed: nothing to open yet */
 
 @media (max-width: 760px) {
   :root { --tabbar: calc(84px + env(safe-area-inset-bottom)); }

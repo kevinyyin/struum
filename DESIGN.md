@@ -271,9 +271,9 @@ A warm, low-chroma wood palette with two small accents that each mean one family
 - **Paper** (`paper`): raised surfaces: player, edit bar, menu, pills, link and search boxes, current nav item and song, hovered list rows, tuner meter, resting string chips, chord pills in edit mode.
 - **Hairline** (`line`) and **Soft Hairline** (`line-soft`): 1px borders, dividers, inactive timeline, meter ticks, menu option hover. `pill` is the resting chord-pill fill and the edit-bar chord chips; `pill-now` the chord-pill fill on the current line and the chip hover.
 - **Rosewood Ink** (`ink`): titles, the current lyric line, primary text, the tuner's dial centre and needle.
-- **Ink 2** (`ink-2`): secondary text, meta lines, placeholder, resting chord-pill text, tab-bar labels.
-- **Ink 3** (`ink-3`): the next lyric line, chord-diagram grid, tertiary links, the "+" add slot text.
-- **Ink 4** (`ink-4`): lyric lines that are not current or next, empty-diagram text, hover borders, edit-mode chord outline and dashed add outline, menu checkbox ring.
+- **Ink 2** (`ink-2`): secondary text, meta lines, placeholder, resting chord-pill text, tab-bar labels, sidebar notes and links, empty-diagram text.
+- **Ink 3** (`ink-3`): the next lyric line, chord-diagram grid, the "+" add slot text.
+- **Ink 4** (`ink-4`): lyric lines that are not current or next, hover borders, edit-mode chord outline and dashed add outline, menu checkbox ring.
 - **Clay Red** (`red`): error text and the invalid edit-bar input border only.
 - **Error Band** (`error-band`) with **Error Ring** (`error-ring`): the pale clay band and its 1px ring behind the sticky error message; nowhere else.
 
@@ -320,7 +320,7 @@ The tuner stacks centred with 18px gaps: dial, meter (max 420px), reading, strin
 
 Spacing is small and close: 1px between list rows, 6px between pills and sheet rows, 12px between diagrams and inside list rows, 18px between sidebar groups, tabs and tuner parts.
 
-At 760px and below (phones) the sidebar becomes a fixed bottom tab bar: four equal columns, 52px tall items, 21px icons over 11px labels, cream with a 1px hairline on top, padded by the bottom safe area; the mark and sidebar lists hide and live on their own pages, and the link box moves to the top of the Your songs page. The column padding becomes 18px sides, top safe area plus 18px, and tab bar plus 110px at the bottom. The song's pill row (Capo, Transpose, More) wraps as it does on a desktop. The player and edit bar span the width less 20px and sit 8px above the tab bar. The More and Add to playlist menus become a bottom sheet 10px from the sides and 10px above the tab bar.
+At 760px and below (phones) the sidebar becomes a fixed bottom tab bar: four equal columns, 52px tall items, 21px icons over 11px labels, cream with a 1px hairline on top, padded by the bottom safe area; the mark and sidebar lists hide and live on their own pages, and the link box moves to the top of the Your songs page. The home page opens with a Making shelf when songs are being made, waiting for the Mac or failed: the sidebar's rows at home-list size, busy dot included; it is gone when there are none. The column padding becomes 18px sides, top safe area plus 18px, and tab bar plus 110px at the bottom. The song's pill row (Capo, Transpose, More) wraps as it does on a desktop. The player and edit bar span the width less 20px and sit 8px above the tab bar. The More and Add to playlist menus become a bottom sheet 10px from the sides and 10px above the tab bar.
 
 Under `(pointer: coarse)`, whatever the width, targets grow for a thumb: pills and row actions 36px (big pills 42px) at 13px, stepper buttons 30px, icon buttons 42px, play 46px, player 62px, timeline 36px, string chips 44 x 40px, touch tabs 14px, and chord pills, add slots and chips in edit mode to about 14px type with 12px padding.
 
@@ -384,7 +384,7 @@ Takes the player's place, same Float shadow and 17px radius, paper, up to 620px 
 - **Icon button:** 32px, 9px radius, `ink-2`, `line-soft` on hover, honey tint when pressed; a 28px small size moves and removes songs in a playlist (30% opacity when disabled; 40px on touch).
 
 ### Link Box and Search
-Paper field, 34px, 10px radius, 1px `line` border darkening to `ink-4` on focus; a small honey button sits inside it ("Make sheet"). The same field at 38px (13px text) creates a playlist, renames one and searches Spotify; 40px on the passcode screen; 42px on phones.
+Paper field, 34px, 10px radius, 1px `line` border darkening to `ink-4` on focus, with the 2px teal focus ring; a small honey button sits inside it ("Make sheet"). The same field at 38px (13px text) creates a playlist, renames one and searches Spotify; 40px on the passcode screen; 42px on phones.
 
 ### Add to Playlist Menu
 A paper panel (12px radius, 6px padding, Menu shadow, at least 230px) under the More pill, taking the More menu's place when Add to playlist is chosen there. Options are 12.5px / 500 rows with a 16px checkbox (inset `ink-4` ring; teal fill with a paper tick when the song is in that list), `line-soft` on hover; a 32px link box at the foot names a new playlist. On phones it is a bottom sheet with 15px options and 12px 10px padding.

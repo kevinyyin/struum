@@ -81,7 +81,12 @@ const exchange = (code) => token({grant_type: "authorization_code", code, redire
 let renewing = null;
 function renew() {
   renewing ??= token({grant_type: "refresh_token", refresh_token: store.get("sp_refresh")})
-    .then(() => true, () => { store.del("sp_refresh"); return false; }) // revoked or expired: log in again
+    .then(() => true, (e) => {
+      // only Spotify saying no ends the login; being offline for a moment must not
+      if (e.message !== "400" && e.message !== "401") throw new Error("Could not reach Spotify. Check your connection and try again.");
+      store.del("sp_refresh");
+      return false;
+    })
     .finally(() => { renewing = null; });
   return renewing;
 }
@@ -221,7 +226,7 @@ async function openPlaylist(p) {
     }
     if (openPl?.pl === p) openPl.tracks = dedupe(tracks);
   } catch (e) {
-    if (openPl?.pl === p) openPl.error = e.message;
+    if (openPl?.pl === p) openPl.error = e instanceof TypeError ? "Could not reach Spotify. Check your connection and try again." : e.message;
   }
   if (openPl?.pl === p) drawList();
 }
@@ -293,7 +298,7 @@ async function showLists() {
     const b = el("button", "", t.name);
     b.type = "button";
     b.setAttribute("role", "tab");
-    b.onclick = () => { tabIndex = i; found = null; openPl = null; $("sp-q").value = ""; drawList(); };
+    b.onclick = () => { clearTimeout(searchTimer); searchAbort?.abort(); tabIndex = i; found = null; openPl = null; $("sp-q").value = ""; drawList(); };
     return b;
   }));
   drawList();
@@ -307,10 +312,11 @@ async function search(query, offset = 0) {
   searchAbort?.abort();
   if (!query) { found = null; drawList(); return; }
   searchAbort = new AbortController();
-  let r;
+  let r, page;
   try {
     r = await api("/v1/search?" + new URLSearchParams({q: query, type: "track", limit: "10", offset: String(offset)}),
       {signal: searchAbort.signal});
+    if (r.ok) page = (await r.json()).tracks ?? {};
   } catch (e) {
     if (e.name !== "AbortError") msg("Could not reach Spotify. Check your connection.");
     return;
@@ -318,7 +324,6 @@ async function search(query, offset = 0) {
   if (r.status === 401) { store.del("sp_token"); return showLogin("Your Spotify login expired."); }
   if (!r.ok) return msg("Spotify search didn't work just now. Try again in a moment.");
   msg("");
-  const page = (await r.json()).tracks ?? {};
   const fresh = (page.items ?? []).filter((t) => t?.name);
   found = {query, tracks: dedupe([...(offset ? found?.tracks ?? [] : []), ...fresh]), more: !!page.next && offset + 10 < 50};
   drawList();

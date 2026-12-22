@@ -1,5 +1,6 @@
 """Audio to chord sheet: python pipeline.py <youtube url> prints the .txt sheet."""
 import json, os, re, shutil, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
@@ -175,7 +176,7 @@ def detect_beats(no_vocals: Path) -> tuple[list[float], list[float]]:
 
 def fetch_lyrics(artist: str, title: str, duration: float) -> list[dict] | None:
     import httpx
-    ok = lambda h: h and h.get("syncedLyrics") and abs(h["duration"] - duration) <= 10
+    ok = lambda h: h and h.get("syncedLyrics") and abs((h.get("duration") or 0) - duration) <= 10  # some records have none
     try:
         with httpx.Client(base_url="https://lrclib.net/api", timeout=10,
                           headers={"User-Agent": "chord-sheet-app"}) as client:
@@ -239,10 +240,15 @@ def word_times(vocals: Path, lines: list[dict] | None) -> tuple[list[dict], str]
     return out, language
 
 
+def lyric_words(vocals: Path, artist: str, title: str, duration: float) -> tuple[list[dict] | None, list[dict], str]:
+    lrc = None if os.environ.get("FORCE_TRANSCRIBE") == "1" else fetch_lyrics(artist, title, duration)
+    return lrc, *word_times(vocals, lrc)
+
+
 def run(request: dict, progress: Callable[[int, str], None]) -> dict:
     """request: {"url"} or {"artist", "title", "duration"}; with "force", a song already made is made again.
     progress doubles as the cancel check: it is called between steps and may raise Cancelled.
-    shortcut: the chord, beat and Whisper models run in this thread and cannot be interrupted, so a cancel waits
+    shortcut: the chord, beat and Whisper models run in threads and cannot be interrupted, so a cancel waits
     for the model that is running (seconds; up to a minute while transcribing); run them as child processes if
     that is too slow."""
     progress(0, STEPS[0])
@@ -270,13 +276,15 @@ def run(request: dict, progress: Callable[[int, str], None]) -> dict:
         progress(1, STEPS[1])
         vocals, no_vocals = separate(audio, work, lambda: progress(1, STEPS[1]))
         progress(2, STEPS[2])
-        segments = detect_chords(no_vocals)
-        progress(2, STEPS[2])
-        beats, downbeats = detect_beats(no_vocals)
-        progress(3, STEPS[3])
-        lrc = None if os.environ.get("FORCE_TRANSCRIBE") == "1" else fetch_lyrics(artist, title, duration)
-        progress(3, STEPS[3])
-        lines, language = word_times(vocals, lrc)
+        # The words need only the vocals and the chords only the backing, so they run side by side. Leaving the
+        # "with" waits for the words thread, so a cancel or an error never removes files it is still reading.
+        with ThreadPoolExecutor(1) as pool:
+            words = pool.submit(lyric_words, vocals, artist, title, duration)
+            segments = detect_chords(no_vocals)
+            progress(2, STEPS[2])
+            beats, downbeats = detect_beats(no_vocals)
+            progress(3, STEPS[3])
+            lrc, lines, language = words.result()
         progress(4, STEPS[4])
         bpm, beats_per_bar = sheet.tempo(beats, downbeats)
         doc = {"video_id": vid, "url": WATCH + vid, "title": title, "artist": artist, "duration": duration, "art": request.get("art") or "", "made": time.time(),

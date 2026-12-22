@@ -34,7 +34,6 @@ const tuningOf = (id) => tunings()[id] || [0, 0];
 let rowEls = [], chordEls = [], segEls = [];
 let activeRow = -1, activeChord = null;
 let loop = null; // {from, to} row indices, inclusive
-let pollId = 0; // a newer job cancels an older poll loop
 let scale = SHARP; // spelling follows the displayed key; set in refresh
 let db = null;
 fetch("/static/guitar.json").then((r) => r.json()).then((j) => { db = j; drawInfo(); }).catch(() => {});
@@ -84,7 +83,7 @@ async function loadQueue() {
     const r = await fetch("/api/queue");
     if (!r.ok) return;
     const before = new Set(queue.filter(pending).map((x) => x.id));
-    queue = await r.json();
+    queue = (await r.json()).filter((x) => x.type !== "pull"); // a pull is an edited sheet on its way to the Mac, not a song
     const finished = queue.filter((x) => x.status === "done" && before.has(x.id));
     if (finished.length) {
       finished.forEach((x) => fresh.add(x.video_id));
@@ -134,10 +133,14 @@ export function findSong(title, artist) {
   return library.find((s) => norm(s.title) === t && norm(s.artist) === a)?.video_id ?? null;
 }
 
-const thumb = (id) => {
+// Spotify names a cover's size in its address: songs keep the 640 px one, lists only need the 300 px one.
+const smallArt = (url) => url.replace("/ab67616d0000b273", "/ab67616d00001e02");
+const thumb = (id, big = false) => {
   const img = el("img", "art");
   img.alt = "";
-  img.src = songById(id)?.art || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`; // a Spotify pick keeps its cover
+  img.loading = "lazy"; // before src: pages that are not showing load nothing
+  const cover = songById(id)?.art;
+  img.src = (big ? cover : cover && smallArt(cover)) || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`; // a Spotify pick keeps its cover
   img.onerror = () => { img.removeAttribute("src"); };
   return img;
 };
@@ -145,41 +148,46 @@ const thumb = (id) => {
 // A song's second line in lists: the artist, and the capo you use if any.
 const who = (s) => { const [capo] = tuningOf(s.video_id); return (tidy(s.title, s.artist).artist || "YouTube") + (capo ? ` · Capo ${capo}` : ""); };
 
-function songLink(s, cls, href = `#/song/${s.video_id}`) {
+function songLink(s, cls, bigCover = false) {
   const a = el("a", cls);
-  a.href = href;
+  a.href = `#/song/${s.video_id}`;
   a.dataset.id = s.video_id;
   const {title, artist} = tidy(s.title, s.artist);
   const text = el("div");
   text.append(el("b", "", title || "Untitled"), el("span", "who", who(s)));
-  a.append(thumb(s.video_id), text);
+  a.append(thumb(s.video_id, bigCover), text);
   if (fresh.has(s.video_id)) { const d = el("i", "dot"); d.title = "New"; a.append(d); }
   return a;
 }
 
+// Songs on their way: the one this page is making, then the website's queue, with any that failed.
+function makingRows(cls) {
+  const row = (tag, title, note, art, busy) => {
+    const a = el(tag, cls), text = el("div");
+    text.append(el("b", "", title), el("span", "who", note));
+    let pic = el("span", "art ring");
+    if (art) { pic = el("img", "art"); pic.alt = ""; pic.src = art; }
+    a.append(pic, text);
+    if (busy) a.append(el("i", "dot busy"));
+    return a;
+  };
+  const rows = [];
+  if (job) {
+    const a = row("a", job.title, job.cancelling ? "Stopping…" : `Making… ${job.step + 1} of ${job.steps}`, job.art, true);
+    a.href = "#/job";
+    rows.push(a);
+  }
+  const retried = (q) => queue.some((x) => x.title === q.title && x.artist === q.artist && x.at > q.at);
+  for (const q of queue) {
+    if (pending(q)) rows.push(row("div", q.title, QUEUE_TEXT[q.status], q.art, true));
+    else if (q.status === "failed" && !retried(q)) rows.push(row("div", q.title, `${QUEUE_TEXT.failed}: ${q.error || ""}`, q.art, false));
+  }
+  return rows.map(li);
+}
+
 function drawLibrary() {
   const side = $("side-songs");
-  side.replaceChildren();
-  if (job) {
-    const a = el("a", "song");
-    a.href = "#/job";
-    const text = el("div");
-    text.append(el("b", "", job.title), el("span", "who", job.cancelling ? "Stopping…" : `Making… ${job.step + 1} of ${job.steps}`));
-    let pic = el("span", "art ring");
-    if (job.art) { pic = el("img", "art"); pic.alt = ""; pic.src = job.art; }
-    a.append(pic, text, el("i", "dot busy"));
-    side.append(li(a));
-  }
-  for (const q of queue.filter((x) => pending(x) || x.status === "failed")) {
-    const row = el("div", "song");
-    let pic = el("span", "art ring");
-    if (q.art) { pic = el("img", "art"); pic.alt = ""; pic.src = q.art; }
-    const text = el("div");
-    text.append(el("b", "", q.title), el("span", "who", q.status === "failed" ? `${QUEUE_TEXT.failed}: ${q.error || ""}` : QUEUE_TEXT[q.status]));
-    row.append(pic, text);
-    if (pending(q)) row.append(el("i", "dot busy"));
-    side.append(li(row));
-  }
+  side.replaceChildren(...makingRows("song"));
   for (const s of library.slice(0, SIDE_SONGS)) side.append(li(songLink(s, "song")));
   $("songs-all").hidden = library.length <= SIDE_SONGS;
   $("songs-all").textContent = `All ${library.length}`;
@@ -198,10 +206,10 @@ const fold = (s) => (s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 function drawSongs() {
   const q = fold($("songs-q").value);
   const shown = q ? library.filter((s) => fold(`${s.title} ${s.artist}`).includes(q)) : library;
-  const list = $("songs-list");
+  const list = $("songs-list"), grid = list.classList.contains("grid");
   list.replaceChildren(...shown.map((s) => {
     const li = el("li");
-    const a = songLink(s, "item");
+    const a = songLink(s, "item", grid);
     a.append(el("span", "t", s.duration ? fmt(s.duration) : ""));
     li.append(a);
     return li;
@@ -218,6 +226,7 @@ function setSongsView(v) {
   $("songs-list").classList.toggle("grid", v === "grid");
   for (const b of $("songs-view").children) b.setAttribute("aria-pressed", String(b.dataset.view === v));
   store.set("strum_songs_view", v);
+  drawSongs(); // the grid shows larger covers
 }
 for (const b of $("songs-view").children) b.onclick = () => setSongsView(b.dataset.view);
 setSongsView(store.get("strum_songs_view") === "grid" ? "grid" : "list");
@@ -238,7 +247,10 @@ async function loadLibrary() {
 
 /* ---------- playlists (shared by the Mac and the website: /api/playlists) ---------- */
 
-let playlists = [], plEtag = null;
+let playlists = []; // what the page shows: saved, plus the changes still on their way
+let stored = [], plEtag = null; // what the server has
+let saving = Promise.resolve(), unsent = 0; // saves run one at a time, each on top of the one before
+let plNote = "Loading your playlists…"; // why there may be none to show; "" once they are here
 let inList = null; // the playlist the open song was opened from
 let shownPl = null; // the playlist page's id
 let autoplay = false; // set when a playlist moves on to its next song
@@ -254,36 +266,53 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 async function loadPlaylists() {
   try {
     const r = await fetch("/api/playlists");
-    if (r.ok) ({playlists, etag: plEtag} = await r.json());
-  } catch { /* keep what we have */ }
+    if (!r.ok) throw new Error(r.status);
+    ({playlists: stored, etag: plEtag} = await r.json());
+    plNote = "";
+  } catch { plNote = "Could not load your playlists. Reload to try again."; } // and keep what we have
+  if (!unsent) playlists = stored;
   drawPlaylists();
 }
+const reloadPlaylists = () => (saving = saving.then(loadPlaylists));
 
-async function savePlaylists(next) {
-  let r = null;
-  try {
-    r = await fetch("/api/playlists", {method: "PUT", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({playlists: next, etag: plEtag})});
-  } catch { /* reported below */ }
-  if (r?.ok) {
-    plEtag = (await r.json()).etag;
-    playlists = next;
-    drawPlaylists();
-    return true;
-  }
-  if (r?.status === 409) {
-    await loadPlaylists();
-    setError("Your playlists changed somewhere else, so they were reloaded. Try that again.");
-  } else { const body = await r?.json().catch(() => ({})); setError(body?.error || body?.detail || "Could not save your playlists."); }
-  return false;
+// change(list) returns the new list. It may run again on a newer list, so it must only depend on what it is given.
+async function savePlaylists(change) {
+  unsent++;
+  playlists = change(playlists);
+  drawPlaylists();
+  const ok = await (saving = saving.then(async () => {
+    let r = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const next = change(stored);
+      try {
+        r = await fetch("/api/playlists", {method: "PUT", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({playlists: next, etag: plEtag})});
+      } catch { r = null; }
+      if (r?.ok) {
+        plEtag = (await r.json().catch(() => ({}))).etag;
+        stored = next;
+        return true;
+      }
+      if (r?.status !== 409) break;
+      await loadPlaylists(); // changed on another device: put this change on top of the new list
+    }
+    const body = await r?.json().catch(() => ({}));
+    setError(body?.error || body?.detail || "Could not save your playlists.");
+    return false;
+  }));
+  unsent--;
+  if ((!ok || !unsent) && JSON.stringify(playlists) !== JSON.stringify(stored)) { playlists = stored; drawPlaylists(); }
+  return ok;
 }
 
-const edit = (id, change) => savePlaylists(playlists.map((p) => (p.id === id ? change(p) : p)));
+const edit = (id, change) => savePlaylists((all) => all.map((p) => (p.id === id ? change(p) : p)));
+const withSong = (id) => (p) => (p.songs.includes(id) ? p : {...p, songs: [...p.songs, id]});
+const withoutSong = (id) => (p) => ({...p, songs: p.songs.filter((s) => s !== id)});
 
 async function createPlaylist(name, songs = []) {
   const p = {id: crypto.randomUUID(), name: name.trim().slice(0, 80), songs};
   if (!p.name) return null;
-  return (await savePlaylists([...playlists, p])) ? p : null;
+  return (await savePlaylists((all) => [...all, p])) ? p : null;
 }
 
 function plTile(p) {
@@ -303,7 +332,7 @@ function drawPlaylists() {
     a.append(plTile(p), text);
     return li(a);
   }));
-  if (!playlists.length) $("side-playlists").append(el("li", "side-note", "Group songs into playlists from any song's page."));
+  if (!playlists.length) $("side-playlists").append(el("li", "side-note", plNote || "Group songs into playlists from any song's page."));
   // playlists page
   $("pls-sub").textContent = playlists.length ? plural(playlists.length, "playlist") : "";
   $("pls-list").replaceChildren(...playlists.map((p) => {
@@ -315,7 +344,7 @@ function drawPlaylists() {
     a.append(plTile(p), text, el("span", "t", plural(n.length, "song")));
     return li(a);
   }));
-  if (!playlists.length) $("pls-list").append(el("li", "empty", "No playlists yet. Name one above, then add songs from its page or from any song."));
+  if (!playlists.length) $("pls-list").append(el("li", "empty", plNote || "No playlists yet. Name one above, then add songs from its page or from any song."));
   if (view === "playlist") drawPlaylistPage();
   if (current.sheet) { drawContext(); if (!$("pl-menu").hidden) drawMenu(); }
   markCurrent();
@@ -325,7 +354,6 @@ function drawPlaylists() {
 /* ---------- home (phones): artists, playlists, continue playing, your songs ---------- */
 
 const recent = () => { try { return JSON.parse(store.get("strum_recent") || "[]"); } catch { return []; } }; // song ids, last opened first
-const art = (id) => { const i = thumb(id); i.loading = "lazy"; return i; };
 const card = (href, cover, title, sub) => {
   const a = el("a", "card");
   a.href = href;
@@ -335,6 +363,7 @@ const card = (href, cover, title, sub) => {
 const chevron = () => { const s = el("span", "chev"); s.innerHTML = `<svg width="9" height="15" viewBox="0 0 10 16" aria-hidden="true"><path d="m2 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; return s; };
 
 function drawHome() {
+  if (!narrow.matches) return;
   const q = fold($("home-q").value);
   $("home-shelves").hidden = !!q;
   $("home-results").hidden = !q;
@@ -344,7 +373,10 @@ function drawHome() {
     if (!shown.length) $("home-results").append(el("li", "empty", `None of your songs match "${$("home-q").value.trim()}".`));
     return;
   }
-  $("home-empty").hidden = library.length > 0;
+  const making = makingRows("item");
+  $("home-making-group").hidden = !making.length;
+  $("home-making").replaceChildren(...making);
+  $("home-empty").hidden = library.length > 0 || making.length > 0;
 
   const artists = new Map(); // artist -> newest song id, newest first
   for (const s of library) { const a = tidy(s.title, s.artist).artist; if (a && !artists.has(a)) artists.set(a, s.video_id); }
@@ -352,7 +384,7 @@ function drawHome() {
     const a = el("a", "artist");
     a.href = "#/songs";
     a.onclick = () => { $("songs-q").value = name; drawSongs(); };
-    a.append(art(id), el("span", "", name));
+    a.append(thumb(id), el("span", "", name));
     return a;
   }));
   $("home-artists").hidden = !artists.size;
@@ -362,7 +394,7 @@ function drawHome() {
   newCover.append(svg("plus"));
   $("home-pls").replaceChildren(...playlists.map((p) => {
     const ids = listSongs(p), cover = el("span", ids.length >= 4 ? "cover four" : "cover");
-    if (ids.length) cover.append(...ids.slice(0, ids.length >= 4 ? 4 : 1).map(art)); else cover.append(plTile(p));
+    if (ids.length) cover.append(...ids.slice(0, ids.length >= 4 ? 4 : 1).map((id) => thumb(id, true))); else cover.append(plTile(p));
     return card(`#/playlist/${p.id}`, cover, p.name, plural(ids.length, "song"));
   }), card("#/playlists", newCover, "New playlist", ""));
 
@@ -375,7 +407,7 @@ function drawHome() {
   $("home-songs-group").hidden = !library.length;
   $("home-songs").replaceChildren(...library.slice(0, 12).map((s) => {
     const {title, artist} = tidy(s.title, s.artist), cover = el("span", "cover");
-    cover.append(art(s.video_id));
+    cover.append(thumb(s.video_id, true));
     const c = card(`#/song/${s.video_id}`, cover, title || "Untitled", artist || "YouTube");
     c.dataset.id = s.video_id;
     return c;
@@ -419,17 +451,20 @@ function drawPlaylistPage() {
       b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); run(); };
       tools.append(b);
     };
-    const move = (d) => edit(p.id, (q) => {
+    const move = (d) => {
       undo = null;
-      const songs = [...q.songs], a2 = songs.indexOf(id), b2 = songs.indexOf(ids[i + d]);
-      [songs[a2], songs[b2]] = [songs[b2], songs[a2]];
-      return {...q, songs};
-    });
+      edit(p.id, (q) => {
+        const songs = [...q.songs], a2 = songs.indexOf(id), b2 = songs.indexOf(ids[i + d]);
+        if (a2 < 0 || b2 < 0) return q; // one of them was removed on another device
+        [songs[a2], songs[b2]] = [songs[b2], songs[a2]];
+        return {...q, songs};
+      });
+    };
     tool("up", "Move up", i === 0, () => move(-1));
     tool("down", "Move down", i === ids.length - 1, () => move(1));
     tool("x", "Remove from playlist", false, () => {
       undo = {pl: p.id, songs: p.songs, title: title || "Untitled"};
-      edit(p.id, (q) => ({...q, songs: q.songs.filter((x) => x !== id)}));
+      edit(p.id, withoutSong(id));
     });
     row.append(thumb(id), a, tools);
     return row;
@@ -444,7 +479,7 @@ function drawPlaylistPage() {
     text.append(el("b", "", title || "Untitled"), el("span", "who", who(s)));
     const b = el("button", "act", "Add");
     b.type = "button";
-    b.onclick = (e) => { e.stopPropagation(); undo = null; edit(p.id, (q) => ({...q, songs: [...q.songs, s.video_id]})); };
+    b.onclick = (e) => { e.stopPropagation(); undo = null; edit(p.id, withSong(s.video_id)); };
     row.append(thumb(s.video_id), text, b);
     row.onclick = () => b.click();
     return row;
@@ -473,7 +508,7 @@ $("pl-rename-name").addEventListener("keydown", (e) => { if (e.key === "Escape")
 $("pl-delete").onclick = async () => {
   const p = plById(shownPl);
   if (p && confirm(`Delete the playlist "${p.name}"? Its songs stay in Your songs.`)
-      && await savePlaylists(playlists.filter((q) => q.id !== p.id))) location.hash = "#/playlists";
+      && await savePlaylists((all) => all.filter((q) => q.id !== p.id))) location.hash = "#/playlists";
 };
 
 // The open song's place in its playlist: "Warm-up · 2 of 5" with previous / next.
@@ -510,6 +545,8 @@ function drawContext() {
 // Add to playlist: tick the playlists this song is in, or start a new one.
 function drawMenu() {
   const id = current.sheet.video_id, menu = $("pl-menu");
+  const stops = () => [...menu.querySelectorAll("button, input")]; // redrawn while open: keep the focus and the typed name
+  const typed = menu.querySelector("input")?.value ?? "", at = stops().indexOf(document.activeElement);
   menu.replaceChildren(...playlists.map((p) => {
     const b = el("button", "opt");
     b.type = "button";
@@ -519,21 +556,23 @@ function drawMenu() {
     const box = el("span", "check");
     if (on) box.append(svg("check"));
     b.append(box, p.name);
-    b.onclick = () => edit(p.id, (q) => ({...q, songs: on ? q.songs.filter((s) => s !== id) : [...q.songs, id]}));
+    b.onclick = () => edit(p.id, on ? withoutSong(id) : withSong(id));
     return b;
   }));
   if (!playlists.length) menu.append(el("p", "none", "No playlists yet."));
   const form = el("form", "paste");
   const input = el("input");
   input.placeholder = "New playlist";
+  input.value = typed;
   input.maxLength = 80;
   input.required = true;
   input.setAttribute("aria-label", "New playlist name");
   const go = el("button", "", "Create");
   go.type = "submit";
   form.append(input, go);
-  form.onsubmit = async (e) => { e.preventDefault(); await createPlaylist(input.value, [id]); };
+  form.onsubmit = (e) => { e.preventDefault(); const name = input.value; input.value = ""; createPlaylist(name, [id]); };
   menu.append(form);
+  if (at >= 0) (stops()[at] ?? input).focus();
 }
 // One "More" pill holds the things you do now and then; Add to playlist swaps its menu for the playlist one.
 const closeMenu = () => { $("more-menu").hidden = $("pl-menu").hidden = true; $("more").setAttribute("aria-expanded", "false"); };
@@ -546,7 +585,14 @@ const openMenu = (id) => {
 $("more").onclick = () => ($("more-menu").hidden && $("pl-menu").hidden ? openMenu("more-menu") : closeMenu());
 $("add-pl").onclick = () => { drawMenu(); openMenu("pl-menu"); };
 $("more-menu").addEventListener("click", (e) => { const o = e.target.closest(".opt"); if (o && o.id !== "add-pl") closeMenu(); });
-document.addEventListener("click", (e) => { if (!e.target.closest(".addpl")) closeMenu(); });
+document.addEventListener("click", (e) => { if (e.target.isConnected && !e.target.closest(".addpl")) closeMenu(); }); // a redrawn option is no longer on the page
+for (const menu of [$("more-menu"), $("pl-menu")]) menu.addEventListener("keydown", (e) => {
+  const d = {ArrowDown: 1, ArrowUp: -1}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const stops = [...menu.querySelectorAll("button, a, input")].filter((x) => x.offsetParent);
+  stops[(stops.indexOf(document.activeElement) + d + stops.length) % stops.length].focus();
+});
 
 // The two exits for a sheet that came out wrong (on the Mac only; the website's menu hides them).
 $("remake").onclick = () => {
@@ -570,7 +616,7 @@ $("delete-song").onclick = async () => {
   delete all[id];
   store.set("strum_capo", JSON.stringify(all));
   current.sheet = null;
-  await Promise.all([loadLibrary(), loadPlaylists()]); // the server took it out of the playlists too
+  await Promise.all([loadLibrary(), reloadPlaylists()]); // the server took it out of the playlists too
   location.hash = "#/";
 };
 document.addEventListener("keydown", (e) => {
@@ -623,15 +669,18 @@ function stopTuner() {
 $("tn-start").onclick = async () => {
   if (stopTuning) return stopTuner();
   setError("");
+  $("tn-start").disabled = true; // a second press while the browser asks would open a second microphone
   try {
-    stopTuning = await listen(showReading);
+    const stop = await listen(showReading);
+    if (view !== "tuner") return stop(); // you left while the browser was asking
+    stopTuning = stop;
     $("tn-start").textContent = "Stop";
     showReading(null);
   } catch (e) {
     setError(e?.name === "NotAllowedError" ? "Strum needs the microphone to hear your guitar. Allow it for this site in your browser, then press Start again."
       : e?.name === "NotFoundError" ? "No microphone found. Plug one in or check your sound settings."
       : "Could not start the microphone.");
-  }
+  } finally { $("tn-start").disabled = false; }
 };
 
 
@@ -782,7 +831,7 @@ function show(v) {
   for (const name of VIEWS) $(`view-${name}`).hidden = name !== v;
   $("player").hidden = v !== "song" || !current.sheet;
   document.body.classList.toggle("playing-view", !$("player").hidden);
-  if (v !== "song") { audio.pause(); closeMenu(); hideChord(); if (editing) stopEditing(); } // the player lives on the song page
+  if (v !== "song") { audio.pause(); closeMenu(); hideChord(); } // the player lives on the song page
   if (v !== "tuner") stopTuner(); // the microphone is only on while the tuner page is open
   if (v === "song") settle(); // a sheet drawn while hidden has no layout yet
   if (back && activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center", behavior: "instant"});
@@ -818,22 +867,29 @@ async function route() {
   if (name === "playlist" && plById(id)) { shownPl = id; endRename(); show("playlist"); return drawPlaylistPage(); }
   if (name === "job") return job ? show("job") : (location.hash = "#/");
   if (name === "song" && VID.test(id || "")) return openSong(id, listId);
-  show(name === "songs" || !narrow.matches ? "songs" : "home");
+  const home = name !== "songs" && narrow.matches;
+  if (home && $("songs-q").value) { $("songs-q").value = ""; drawSongs(); } // an artist picked here last time must not hide songs from See All
+  show(home ? "home" : "songs");
 }
-narrow.addEventListener("change", () => { if (view === "home" || view === "songs") route(); });
+narrow.addEventListener("change", () => { drawHome(); if (view === "home" || view === "songs") route(); });
 
 async function openSong(id, listId = null) {
   inList = plById(listId) ? listId : null;
+  const here = location.hash, playNow = autoplay;
+  autoplay = false;
   if (current.sheet?.video_id !== id) {
     let sheet = sheets.get(id);
     if (!sheet) {
       try {
         const r = await fetch(`/data/${id}/sheet.json`);
+        if (location.hash !== here) return;
         if (r.status === 401) { locked = true; document.body.classList.add("locked"); return show("login"); }
         if (!r.ok) throw new Error(r.status);
         sheet = await r.json();
         sheets.set(id, sheet);
+        if (location.hash !== here) return;
       } catch {
+        if (location.hash !== here) return;
         keepError = true;
         location.hash = "#/";
         return setError("Could not open that song. It may have been deleted.");
@@ -845,7 +901,7 @@ async function openSong(id, listId = null) {
   if (recent()[0] !== id) { store.set("strum_recent", JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 20))); drawHome(); }
   show("song");
   drawContext();
-  if (autoplay) { autoplay = false; audio.play().catch(() => {}); }
+  if (playNow) audio.play().catch(() => {});
 }
 
 /* ---------- chords, capo, transpose ---------- */
@@ -1207,15 +1263,19 @@ audio.addEventListener("seeked", () => {
   if (audio.paused && view === "song" && !editing) rowEls[Math.max(activeRow, 0)]?.scrollIntoView({block: "center"});
 });
 
-function tick() {
+function step() {
   if (loop) {
     const t = audio.currentTime, end = rowEnd(loop.to) - 0.04;
     if (outside) outside = t < rowStart(loop.from) || t >= end;
     else if (t >= end) audio.currentTime = rowStart(loop.from);
   }
   highlight(audio.currentTime);
+}
+function tick() {
+  step();
   if (audio.paused) ticking = false; else requestAnimationFrame(tick);
 }
+audio.addEventListener("timeupdate", () => { if (document.hidden && !audio.paused) step(); }); // no frames in a background tab: keep the loop going
 
 // After you scroll by hand, the sheet waits a few seconds before it follows the song again.
 let handScroll = 0;
@@ -1264,6 +1324,7 @@ function highlight(t) {
     else { const t = timeAt(e.clientX); leaveLoop(rowAt(t)); audio.currentTime = t; highlight(t); }
     down = null;
   });
+  track.addEventListener("pointercancel", () => { down = null; }); // the system took the gesture over
   track.addEventListener("keydown", (e) => {
     const d = {ArrowLeft: -5, ArrowRight: 5}[e.key];
     if (d) { e.preventDefault(); const t = clamp(audio.currentTime + d, 0, duration()); leaveLoop(rowAt(t)); audio.currentTime = t; }
@@ -1279,7 +1340,8 @@ document.addEventListener("keydown", (e) => {
   // while editing, only Space acts (the edit bar's play button), and not on the bar's own controls
   if (editing && view === "song" && e.key === " " && !e.target.closest("input, button, a")) { e.preventDefault(); $("eb-play").click(); }
   if (!songKey(e)) return;
-  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  if (e.key === " ") { e.preventDefault(); if (!e.repeat) $("play").click(); }
+  if (e.repeat && /^[ls]$/i.test(e.key)) return; // a held key must not flicker the loop or the size
   if (e.key === "l" || e.key === "L") $("loop").click();
   if (e.key === "s" || e.key === "S") $("large").click();
   if ("-=+".includes(e.key)) $(e.key === "-" ? "capo-down" : "capo-up").click();
@@ -1323,7 +1385,7 @@ function drawJob() {
   if (!job) return;
   $("job-title").textContent = job.title;
   const disc = $("job-art");
-  if (job.art && disc.dataset.src !== job.art) { disc.dataset.src = job.art; disc.style.backgroundImage = `url("${job.art}")`; }
+  disc.style.backgroundImage = job.art ? `url("${job.art}")` : ""; // or the last song's cover stays
   disc.classList.toggle("has-art", !!job.art);
   $("job-by").textContent = job.by;
   $("job-steps").replaceChildren(...Array.from({length: job.steps}, (_, i) =>
@@ -1352,12 +1414,26 @@ $("job-cancel").onclick = async () => {
 export async function startSong(body, label = {}, path = "/api/songs") {
   if (!canMake) return setError("New songs are made by the app on your Mac; they show up here after it syncs.");
   if (job) return setError("One song at a time: wait for the current one to finish.");
-  job = {title: label.title || "Making your sheet", by: label.by || "", art: /^https:\/\/[\w.-]+\.scdn\.co\/[^"'()\\\s]*$/.test(label.art || "") ? label.art : "",
-    step: 0, steps: 5, name: "Starting"};
-  setBusy(true);
+  const done = work({title: label.title || "Making your sheet", by: label.by || "", art: /^https:\/\/[\w.-]+\.scdn\.co\/[^"'()\\\s]*$/.test(label.art || "") ? label.art : ""},
+    () => post(body, path));
   location.hash = "#/job";
+  return done;
+}
+
+// getId resolves to the running job's id, or to nothing when it could not start.
+async function work(label, getId) {
+  job = {...label, step: 0, steps: 5, name: "Starting"};
+  setBusy(true);
   drawJob();
-  try { await run(body, path); } finally {
+  try {
+    const id = await getId();
+    if (!id) return;
+    job.id = id;
+    store.set("strum_job", JSON.stringify({...label, id})); // a reload picks the job up again
+    drawJob(); // Cancel works from here on
+    await follow(id);
+  } finally {
+    store.set("strum_job", "null");
     job = null;
     setBusy(false);
     drawLibrary();
@@ -1365,32 +1441,34 @@ export async function startSong(body, label = {}, path = "/api/songs") {
   }
 }
 
-async function run(body, path) {
+async function post(body, path) {
   let res;
   try {
     res = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
   } catch {
     return setError("Could not reach the server. Is it still running?");
   }
-  if (!res.ok) {
-    if (res.status === 409) return setError("Another song is still processing. Try again when it finishes.");
-    if (res.status === 422) return setError("That does not look like a YouTube link.");
-    return setError("Something went wrong starting that song.");
-  }
-  const me = ++pollId; // only now: a refused request must not cancel the running job's poll
-  const {id} = await res.json();
-  job.id = id;
-  drawJob(); // Cancel works from here on
-  while (me === pollId) {
+  if (res.ok) return (await res.json()).id;
+  setError(res.status === 409 ? "Another song is still processing. Try again when it finishes."
+    : res.status === 422 ? "That does not look like a YouTube link."
+    : "Something went wrong starting that song.");
+}
+
+async function follow(id) {
+  let missed = 0;
+  while (true) {
     let st;
     try {
       const r = await fetch(`/api/songs/${id}`);
+      if (r.status === 404) return setError("The server was restarted, so that song was not finished. Make it again.");
       if (!r.ok) throw new Error(r.status);
       st = await r.json();
+      missed = 0;
     } catch {
-      return setError("Lost contact with the server while making the sheet.");
+      if (++missed === 5) return setError("Lost contact with the server while making the sheet.");
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
     }
-    if (me !== pollId) return;
     if (st.status === "done") {
       const sheet = st.sheet;
       sheets.set(sheet.video_id, sheet);
@@ -1407,8 +1485,10 @@ async function run(body, path) {
     }
     if (st.status === "error") return setError(st.error || "Processing failed.");
     if (st.status === "cancelled") return setError(""); // your own choice: back to the library with no error band
-    Object.assign(job, {step: st.step, steps: st.steps, name: st.step_name});
-    drawJob();
+    if (st.step !== job.step || st.step_name !== job.name) { // once a second would restart the animations and lose clicks
+      Object.assign(job, {step: st.step, steps: st.steps, name: st.step_name});
+      drawJob();
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -1431,8 +1511,7 @@ $("login").addEventListener("submit", async (e) => {
   }
   if (!r.ok) return setError((await r.json().catch(() => ({}))).error || "Could not log in.");
   $("passcode").value = "";
-  await loadLibrary();
-  await loadPlaylists();
+  await Promise.all([loadLibrary(), reloadPlaylists()]);
   route();
   queueSince = Date.now();
   loadQueue();
@@ -1443,6 +1522,18 @@ window.addEventListener("hashchange", () => {
   // a No puts the address back and stays in the edit
   if (!mayDiscard("Leave and discard")) return history.replaceState(null, "", lastHash);
   lastHash = location.hash;
+  if (editing) stopEditing(); // before the next page or song is drawn
   route();
 });
-loadLibrary().then(async () => { queueSince = Date.now(); await config; if (!locked) await loadPlaylists(); route(); loadQueue(); });
+{
+  const left = JSON.parse(store.get("strum_job") || "null"); // a song that was being made when the page was closed or reloaded
+  if (left) work(left, async () => left.id);
+  const lists = reloadPlaylists(); // these can take a second: only an address inside a playlist waits for them
+  loadLibrary().then(async () => {
+    if (/^#\/playlist\/|\/in\//.test(location.hash)) await lists;
+    keepError = true; // a song picked up from before the reload may already have reported a problem
+    route();
+    queueSince = Date.now();
+    loadQueue();
+  });
+}

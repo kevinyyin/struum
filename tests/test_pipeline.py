@@ -166,9 +166,43 @@ def test_separate_stops_demucs_when_cancelled(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "executable", str(fake))
 
     def cancel():
-        raise pipeline.Cancelled
+        if (tmp_path / "pid").exists() and (tmp_path / "pid").read_text().strip():  # started, however busy the machine is
+            raise pipeline.Cancelled
 
     with pytest.raises(pipeline.Cancelled):
         pipeline.separate(tmp_path / "audio.mp3", tmp_path, cancel)
     with pytest.raises(ProcessLookupError):
         os.kill(int((tmp_path / "pid").read_text()), 0)
+
+
+def test_words_and_chords_run_side_by_side_and_a_cancel_waits_for_the_words(monkeypatch, tmp_path):
+    import threading, time
+    fake_models(monkeypatch, tmp_path)
+    words_started, words_done = threading.Event(), []
+
+    def word_times(vocals, lrc):
+        words_started.set()
+        time.sleep(0.1)
+        words_done.append(any(p.name.startswith("tmp") for p in tmp_path.iterdir()))  # its files are still there
+        return [], "en"
+
+    monkeypatch.setattr(pipeline, "word_times", word_times)
+    monkeypatch.setattr(pipeline, "detect_chords", lambda f: [] if words_started.wait(5) else 1 / 0)
+
+    def cancel_after_chords(i, step):
+        if i == 2 and words_started.is_set():
+            raise pipeline.Cancelled
+
+    with pytest.raises(pipeline.Cancelled):
+        pipeline.run({"url": "https://youtu.be/" + VID}, cancel_after_chords)
+    assert words_done == [True]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fetch_lyrics_skips_records_without_a_duration(monkeypatch):
+    import httpx
+    hit = {"duration": None, "syncedLyrics": "[00:01.00]hello"}
+    handler = lambda req: httpx.Response(200, json=hit if req.url.path == "/api/get" else [hit])
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    assert pipeline.fetch_lyrics("A", "T", 200.0) is None

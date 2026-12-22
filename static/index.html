@@ -15,6 +15,9 @@
 <link rel="preload" href="/static/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="modulepreload" href="/static/chords.js">
+<link rel="modulepreload" href="/static/tidy.js">
+<link rel="modulepreload" href="/static/tuner.js">
 </head>
 <body class="booting">
 <!--
@@ -126,6 +129,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <ul class="list" id="home-results" hidden></ul>
     <div id="home-shelves">
       <p class="empty" id="home-empty" hidden>No songs yet. Tap + to paste a YouTube link or pick a song from Spotify.</p>
+      <section id="home-making-group" hidden>
+        <div class="shelf-head"><h2>Making</h2></div>
+        <ul class="list" id="home-making"></ul>
+      </section>
       <div class="shelf circles" id="home-artists" aria-label="Artists"></div>
       <section id="home-pls-group">
         <div class="shelf-head"><h2>Your Playlists</h2><a href="#/playlists">See All</a></div>
