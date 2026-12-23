@@ -1,431 +1,437 @@
 ---
 name: Strum
-description: A guitar chord sheet timed to the recording, in a quiet spruce-and-cream room.
+description: A guitar chord sheet timed to the recording. Every song has its own paint colour.
 colors:
-  ground: "#f6efe3"
-  paper: "#fbf8f2"
-  line: "#e6dac6"
-  line-soft: "#efe6d6"
-  pill: "#efe6d6"
-  pill-now: "#eadfcb"
-  ink: "#2a1c13"
-  ink-2: "#6f5643"
-  ink-3: "#9a836e"
-  ink-4: "#b39e88"
-  honey: "#e5bf80"
-  honey-tint: "#f3e2c2"
-  honey-line: "#e6cb9b"
-  rose: "#5a3522"
-  teal: "#2f6b6a"
-  teal-tint: "#dbe9e4"
-  teal-line: "#c4dbd3"
-  red: "#a3412e"
-  error-band: "#f6e2da"
-  error-ring: "#ecc9bd"
+  ink: "#17202b"
+  grey: "#5b6470"
+  white: "#ffffff"
+  white-60: "rgb(255 255 255 / .6)"
+  bare: "#eef1f4"
+  line: "#e3e7ec"
+  red: "#a3261c"
+  red-tint: "#fbdcd8"
+  paint-0: "#a8d4ea"
+  paint-1: "#f7b9b4"
+  paint-2: "#f8dc7a"
+  paint-3: "#a5dcc0"
+  paint-4: "#c9c2ee"
+  paint-5: "#f9b288"
+  paint-6: "#9fcdf5"
+  paint-7: "#d5e08a"
 typography:
-  numeral:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "54px"
+  tuner-note:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "168px"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "-.04em"
+  chord-now:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "84px"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "-.04em"
+  chord-now-wide:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "148px"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "-.04em"
+  chord-next:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "30px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-.02em"
+  page-title:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "38px"
+    fontWeight: 850
+    lineHeight: 1.05
+    letterSpacing: "-.03em"
+  page-title-wide:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 850
+    lineHeight: 1.05
+    letterSpacing: "-.03em"
+  section-title:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 850
+    lineHeight: 1.15
+    letterSpacing: "-.02em"
+  lyric:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 600
+    lineHeight: 1.25
+  lyric-large:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 600
+    lineHeight: 1.25
+  chord:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "15px"
     fontWeight: 800
     lineHeight: 1
-    letterSpacing: "-0.03em"
-  display:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "26px"
-    fontWeight: 800
-    lineHeight: 1.1
-    letterSpacing: "-0.025em"
-  display-narrow:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "24px"
-    fontWeight: 800
-    lineHeight: 1.1
-    letterSpacing: "-0.025em"
-  pattern:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
+  song-name:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
     fontSize: "17px"
-    fontWeight: 700
-    letterSpacing: "0.08em"
-  lyric:
-    fontFamily: "Hanken Grotesk, PingFang SC, PingFang TC, Hiragino Sans GB, sans-serif"
-    fontSize: "16px"
-    fontWeight: 300
+    fontWeight: 750
     lineHeight: 1.25
-    letterSpacing: "0.01em"
-  touch-option:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
+  body:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
+    lineHeight: 1.4
+  control:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 700
+    lineHeight: 1.4
+  small:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 500
     lineHeight: 1.4
-  title-lg:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "14px"
-    fontWeight: 600
-    lineHeight: 1.4
-  title:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "13.5px"
-    fontWeight: 600
-    lineHeight: 1.4
-  body:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
+  tab-label:
+    fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
     fontSize: "13px"
-    fontWeight: 400
-    lineHeight: 1.4
-  small:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "12.5px"
-    fontWeight: 500
-    lineHeight: 1.4
-  meta:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 400
-    lineHeight: 1.4
-  label:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "11.5px"
-    fontWeight: 600
-    lineHeight: 1.4
-  chord:
-    fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "11px"
-    fontWeight: 600
-    lineHeight: 1
-    letterSpacing: "0"
+    fontWeight: 650
+    lineHeight: 1.2
 rounded:
-  bar-1: "1px"
-  bar-2: "2px"
-  bar-3: "3px"
-  track-hit: "4px"
-  check: "5px"
-  xs: "6px"
-  sm: "7px"
-  sm-plus: "8px"
-  md: "9px"
-  lg: "10px"
-  xl: "11px"
-  panel: "12px"
-  disc-art: "14px"
-  player: "17px"
+  cover-sm: "6px"
+  cover: "10px"
+  chip: "12px"
+  tile: "14px"
+  swatch: "16px"
+  card: "20px"
+  control: "22px"
+  menu: "26px"
+  panel: "28px"
   full: "50%"
 spacing:
-  hair: "1px"
-  xs: "6px"
-  sm: "12px"
-  md: "18px"
-  lg: "40px"
+  control-gap: "8px"
+  row-gap: "14px"
+  edge: "20px"
+  sheet-edge: "22px"
+  panel: "24px"
+  edge-wide: "48px"
+  sheet-edge-wide: "56px"
 components:
-  chord-pill:
-    backgroundColor: "{colors.pill}"
-    textColor: "{colors.ink-2}"
-    typography: "{typography.chord}"
-    rounded: "{rounded.sm}"
-    padding: "5px 7px"
-  chord-pill-line-now:
-    backgroundColor: "{colors.pill-now}"
-    textColor: "{colors.rose}"
-  chord-pill-now:
-    backgroundColor: "{colors.teal}"
-    textColor: "{colors.paper}"
-  chord-pill-edit:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.sm}"
-  chord-pill-changed:
-    backgroundColor: "{colors.honey-tint}"
-    textColor: "{colors.rose}"
-  chord-pill-selected:
-    backgroundColor: "{colors.teal}"
-    textColor: "{colors.paper}"
-  chord-add:
-    textColor: "{colors.ink-3}"
-    rounded: "{rounded.sm}"
-    padding: "5px 8px"
-  pill:
-    backgroundColor: "{colors.paper}"
+  button-ink:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 18px"
+    height: "44px"
+  button-on-paint:
+    backgroundColor: "{colors.white-60}"
     textColor: "{colors.ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.md}"
-    height: "27px"
-    padding: "0 10px"
-  pill-touch:
-    height: "36px"
-    padding: "0 13px"
-  pill-honey:
-    backgroundColor: "{colors.honey-tint}"
-    textColor: "{colors.rose}"
-    rounded: "{rounded.md}"
-  act-open:
-    backgroundColor: "{colors.teal-tint}"
-    textColor: "{colors.teal}"
-    rounded: "{rounded.md}"
-  link-box:
-    backgroundColor: "{colors.paper}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 18px"
+    height: "44px"
+  button-on-paint-hover:
+    backgroundColor: "{colors.white}"
+  button-on-white:
+    backgroundColor: "{colors.bare}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    height: "34px"
-  search-box:
-    backgroundColor: "{colors.paper}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 18px"
+    height: "44px"
+  icon-button:
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    height: "38px"
-  nav-item-current:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "7px 8px"
-  tab-bar-item:
-    textColor: "{colors.ink-2}"
-    height: "52px"
-  playlist-tile:
-    backgroundColor: "{colors.honey-tint}"
-    textColor: "{colors.rose}"
-    rounded: "{rounded.sm}"
-    size: "34px"
-  menu:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.panel}"
-    padding: "6px"
-  menu-option:
-    rounded: "{rounded.sm-plus}"
-    padding: "7px 8px"
-  player:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.player}"
-    height: "54px"
-    width: "min(720px, calc(100vw - 248px - 32px))"
-  edit-bar:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.player}"
-    padding: "10px 10px 10px 16px"
-    width: "min(620px, calc(100vw - 248px - 32px))"
-  icon-button-pressed:
-    backgroundColor: "{colors.honey-tint}"
-    textColor: "{colors.rose}"
-    rounded: "{rounded.md}"
-    size: "32px"
-  tuner-dial:
-    textColor: "{colors.paper}"
-    typography: "{typography.numeral}"
     rounded: "{rounded.full}"
-    size: "168px"
-  tuner-meter:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.panel}"
-    height: "46px"
-  string-chip:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.md}"
-    width: "36px"
-    height: "32px"
-  string-chip-on:
-    backgroundColor: "{colors.honey-tint}"
-    textColor: "{colors.rose}"
-  string-chip-ok:
-    backgroundColor: "{colors.teal}"
-    textColor: "{colors.paper}"
-  error-band:
-    backgroundColor: "{colors.error-band}"
+    size: "44px"
+  icon-button-pressed:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+  play-button:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.full}"
+    size: "64px"
+  capo-stepper:
+    backgroundColor: "{colors.white-60}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: "44px"
+  field:
+    backgroundColor: "{colors.bare}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "25px"
+    padding: "0 3px 0 18px"
+    height: "50px"
+  tab-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  chord-sounding:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    typography: "{typography.chord}"
+    rounded: ".45em"
+    padding: ".3em .45em"
+  swatch:
+    backgroundColor: "{colors.paint-0}"
+    rounded: "{rounded.swatch}"
+  swatch-unpainted:
+    backgroundColor: "{colors.bare}"
+    rounded: "{rounded.tile}"
+    size: "64px"
+  menu:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.menu}"
+    padding: "10px"
+  error-message:
+    backgroundColor: "{colors.red-tint}"
     textColor: "{colors.red}"
-    rounded: "{rounded.xl}"
-    padding: "9px 14px"
+    rounded: "{rounded.control}"
+    padding: "8px 6px 8px 20px"
 ---
 
 # Design System: Strum
 
 ## Overview
 
-**Creative North Star: "Spruce Top & Rosette"**
+**Creative North Star: "Paint Chips"**
 
-The sheet is a quiet spruce-and-cream room where only the sung line and its playing chord carry colour. Everything is built from the materials of an acoustic guitar: a cream spruce ground, paper surfaces, rosewood ink, honey from the top's finish, and an abalone rosette that rings the play control, the processing disc and the tuner dial. The home-screen icon is a honey celluloid guitar pick. It refuses the chord site's dense monospace grid and its wall of toolbars.
+Every song is painted its own colour. The colours are eight flat pastels in the style of 1960s guitar finishes, on white, with one blue-black ink and one typeface, Figtree. A cover sits on a swatch of its song's paint. A playlist is a strip of its songs' paints. Open a song and the whole page takes its paint, with the chord you play now set very large in a painted panel.
 
-Owner-pinned (2026-11-13): the Spruce Top & Rosette colours (cream ground, rosewood ink, honey for capo and loop, abalone teal for "now", abalone rosette ring), with the lightness of the Strum iOS app: small refined type, light pale lyrics with wide word gaps, borderless soft chord pills, and a floating player. Earlier, larger previews read as "clunky, big, out of space"; the system stays small and airy because of that. The owner also rejects a techy look (dark dashboard, neon), a busy look (panels competing with the sheet) and a plain look (generic web app with no guitar feel).
+The page is read from a phone on a stand, or a MacBook at arm's length, with both hands on the guitar. So the current chord, the next chord and the current line are the strongest things on the song page. Hierarchy comes from size, weight and ink.
 
-Density is low and the type is small: 13px UI, 11-11.5px labels, 16px light lyrics. Hierarchy comes from tone, not size. Upcoming lines sit pale; the current line darkens to ink; its playing chord alone turns teal. Later surfaces (playlists, tuner, chord editing, Spotify search, the phone layout) reuse the same materials rather than adding new ones; the only size jump is the tuner's note, which is read from arm's length.
+The owner's limits: no techy look, no busy look, no dark screen. Plain is fine.
 
 **Key Characteristics:**
-- Cream ground, paper surfaces, rosewood ink in four steps, warm 1px hairlines.
-- Two accents with fixed jobs: honey means capo, loop and the thing in hand; abalone teal means "now", done and right.
-- The abalone rosette ring is the only decorative device; it marks play, processing, tuning and the app itself.
-- Light, pale lyrics with wide word gaps; small borderless chord pills above words.
-- One floating rounded bar at bottom centre (the player, or the edit bar in its place); no toolbars.
+- White pages, flat pastel paint, one ink.
+- One paint per song, the same on every page.
+- Ink is the only strong colour. It marks the main action, the thing that is on, and the chord sounding now.
+- One typeface in heavy weights.
+- Round controls, at least 44px tall, with a few exceptions listed under Layout.
+- No gradients. Shadows only on things that open over the page.
 
 ## Colors
 
-A warm, low-chroma wood palette with two small accents that each mean one family of things.
+Eight pastels of similar lightness, so the same ink reads on all of them.
 
 ### Primary
-- **Abalone Teal** (`teal`): "now", done and right. The playing chord pill, done timeline segments and processing steps, the sidebar "ready" dot, the focus ring, an in-tune string chip, the tuner's in-tune ring, needle and centre band, the selected chord in edit mode and a ticked playlist in the menu. Tints `teal-tint` / `teal-line` mark an already-made song's "Open" action and the tuner meter's target band.
+- **Ink** (`ink`): all main text, primary buttons, the play button, selected tabs, pressed icon buttons, the sounding chord, the played part of the timeline, the focus ring and text selection. Hover on an ink button mixes in 16% white.
 
 ### Secondary
-- **Spruce Honey** (`honey`): capo, the practice loop, and the thing in hand. Full honey for loop segments on the timeline, the breathing current processing step and busy dot, and the 1.5px ring on a changed chord in edit mode. `honey-tint` / `honey-line` for the capo pill, primary actions (link-box "Make sheet", "Create", "Search", "Start tuner", "Play from the start", "Log in with Spotify"), queued row actions, the pressed loop button, the string being played on the tuner, playlist count tiles, looped lyric rows (at 45% alpha) and text selection.
-- **Rosewood** (`rose`): text on honey surfaces and on the current line's chord pills; the next lyric line on the large sheet; the current tab's icon on the phone tab bar.
-
-### Tertiary
-- **Abalone** (conic gradient of teal, sea-green, slate blue, lilac, cream-green; in the sidecar): only inside the rosette ring around the play button, the brand mark, the passcode screen mark, the processing disc and the tuner dial.
+The song paints. In CSS they are `--paint-0` to `--paint-7`.
+- **Ice blue** (`paint-0`): also `--blue`. The passcode page, the tuner at rest and the app icon.
+- **Shell pink** (`paint-1`).
+- **Butter yellow** (`paint-2`): also `--yellow`. The tuner while it hears a string, and a queued song's label.
+- **Mint** (`paint-3`): also `--mint`. The tuner when the string is in tune, and "Open sheet" for a song already made.
+- **Lilac** (`paint-4`).
+- **Peach** (`paint-5`): also `--peach`. A song in progress: its panel, and the link in the wide top bar.
+- **Sky blue** (`paint-6`).
+- **Pear green** (`paint-7`).
 
 ### Neutral
-- **Cream Ground** (`ground`): page background, phone tab bar, edit-bar input field, manifest theme and background colour.
-- **Paper** (`paper`): raised surfaces: player, edit bar, menu, pills, link and search boxes, current nav item and song, hovered list rows, tuner meter, resting string chips, chord pills in edit mode.
-- **Hairline** (`line`) and **Soft Hairline** (`line-soft`): 1px borders, dividers, inactive timeline, meter ticks, menu option hover. `pill` is the resting chord-pill fill and the edit-bar chord chips; `pill-now` the chord-pill fill on the current line and the chip hover.
-- **Rosewood Ink** (`ink`): titles, the current lyric line, primary text, the tuner's dial centre and needle.
-- **Ink 2** (`ink-2`): secondary text, meta lines, placeholder, resting chord-pill text, tab-bar labels, sidebar notes and links, empty-diagram text.
-- **Ink 3** (`ink-3`): the next lyric line, chord-diagram grid, the "+" add slot text.
-- **Ink 4** (`ink-4`): lyric lines that are not current or next, hover borders, edit-mode chord outline and dashed add outline, menu checkbox ring.
-- **Clay Red** (`red`): error text and the invalid edit-bar input border only.
-- **Error Band** (`error-band`) with **Error Ring** (`error-ring`): the pale clay band and its 1px ring behind the sticky error message; nowhere else.
+- **White** (`white`): the page everywhere except an open song and the passcode page. Also menus, the chord popover, and fields on paint.
+- **Bare grey** (`bare`): a swatch with no paint, controls and fields on white, row hover, and the playlist panel.
+- **Grey** (`grey`): second lines, placeholders and tabs that are not selected, on white or bare grey only.
+- **Line grey** (`line`): the hairline above the phone tab bar.
+- **White 60%** (`white-60`): secondary controls on paint. Hover is full white. Weaker washes of white mark a hovered line (35%), the empty song steps and the tuner meter (45%), and a hovered chord (80%).
+- **Error red** (`red`) on **red tint** (`red-tint`): the error message and an invalid chord name.
+
+### Derived from the paint
+`--p` is the paint of what you are looking at. `show()` in app.js sets it on the body for an open song. Each swatch, card and strip sets its own. Everything else is mixed from it in CSS with `color-mix`:
+- **Page tint** (`--tint`): 42% paint in white on phones, 24% on wide screens.
+- **Soft ink** (`--soft`): 76% ink in the paint, for second lines on paint. 80% on the song-in-progress panel.
+- **Resting sheet text**: 72% ink in the paint. The next sung line, the one you read ahead to, is 90%.
+- **Unplayed timeline**: 53% ink in the paint, which is 3:1 against both the paint and the played part.
+- **Idle tuner text**: 65% ink in the paint.
+
+`--soft` and `--tint` are worked out on the body. A new painted area that sets its own `--p` keeps the body's `--soft` unless it sets that too, as `.keep` and `.job` do.
 
 ### Named Rules
-**The Two Jobs Rule.** Honey means capo, loop and the thing in hand (primary action, work in progress, an edited chord, the string being played); teal means now, done and right. Never swap them, and never use either as decoration.
+**The Song Paint Rule.** The paint comes from the song's id. `mixPaints()` goes through the library from oldest to newest and moves a song on to the next paint when one of the two songs before it has the same one. So a new song never repaints an older one. Deleting a song or making it again can, because the order changes. Take a song's paint from `paintOf(id)`, never from its place in a list.
 
-**The One Coloured Chord Rule.** At most one chord on the sheet is teal at any moment: the one sounding now, or in edit mode the one selected.
+**The Bare Rule.** A swatch with no paint means the song is not made yet.
+
+**The One Ink Rule.** Ink is the only strong colour. Paint carries identity and state, and ink carries action.
+
+**The Contrast Rule.** Text is at least 4.5:1. The lowest values across the eight paints: ink on paint 9.2, soft ink on paint 5.3, resting text on the tint 6.7, resting text on a looped line 4.8. Grey is 6.0 on white and 5.3 on bare grey. The one exception is the idle tuner text, 4.2 at 84px. Check a new paint against all of these before adding it.
 
 ## Typography
 
-**Display Font:** Schibsted Grotesk (with system-ui), self-hosted, OFL
-**Body Font:** Schibsted Grotesk
-**Lyric Font:** Hanken Grotesk Light (with PingFang SC / TC, Hiragino Sans GB for Chinese), self-hosted, OFL
+**Font:** Figtree, variable, weights 300 to 900, self-hosted in two files (Latin and Latin Extended). Chinese falls back to PingFang SC, PingFang TC and Hiragino Sans GB.
 
-**Character:** A compact, firm grotesk runs the interface; a light, open grotesk carries the words you sing, so lyrics read as softer and further back than the chords.
+**Character:** Round and plain. Titles and chords are very heavy (800 to 850), controls 700, body text 500.
 
 ### Hierarchy
-- **Numeral** (800, 54px, 1, -0.03em, paper on ink): the tuner's note name inside the dial. The only text above 26px.
-- **Display** (800, 26px, 1.1, -0.025em, balanced wrap): page and song titles; 24px at 760px and below (Display Narrow). The brand mark uses the same face at 800 / 16px.
-- **Pattern** (700, 17px, 0.08em, pre): the strumming pattern line.
-- **Lyric** (300, 16px, 1.25, 0.01em; 400 on the current line): sheet rows, word gap 0.62em. Text fields also go to 16px on phones so iOS does not zoom.
-- **Touch Option** (500, 15px): menu options in the phone bottom sheet.
-- **Title Large** (600, 14px): playlist header row, tuner reading, edit-bar chord input, large playlist tile number, touch tabs.
-- **Title** (600, 13.5px): song names in lists. Subhead (700, 13px): "Add songs".
-- **Body** (400, 13px, 1.4): meta lines, notes, hints; touch pills and row actions.
-- **Small** (500-700, 12.5px): sidebar song names, tabs, sheet section labels (700), context bar, menu options, edit-bar message, big pills, link-box input.
-- **Meta** (12px): artists in lists, chord-diagram names (700), the "+" add slot, empty menu note.
-- **Label** (600, 11.5px): pills, buttons, timestamps (tabular numbers), sidebar group headings, edit-bar chips.
-- **Chord** (600, 11px, 1): chord names inside pills; tab-bar labels on phones.
-- One-off: 10.5px for the "no diagram" text inside an empty chord box.
+- **Tuner note** (850, 168px): the note you are playing. The dash before you start is 600 at 84px.
+- **Chord now** (850, up to 84px on phones, up to 148px in the wide column, up to 72px in short wide windows): the chord sounding now.
+- **Chord next** (800, up to 30px on phones, 40px wide): the next different chord.
+- **Page title** (850, 38px, 44px wide, balanced wrap): one per page. The passcode page uses 76px and the song in progress 32px.
+- **Section title** (850, 24px): "Add songs", "From Spotify", and the song name on the Keep playing card.
+- **Song title in the panel**: 750 at 17px on one centred line on phones. 850 at 27px on up to two lines in the wide column.
+- **Lyrics** (600): 19px on phones, 21px wide. The large sheet is 24px and 30px.
+- **Chords over words** (800): 15px on phones, 16px wide. The large sheet is 17px and 20px. Lines with only chords use 1.15 times that.
+- **Song name in lists** (750, 17px). **Artist and other second lines** (500, 15px).
+- **Body** (500, 16px). Text fields are 16px or more, so iOS does not zoom in.
+- **Small text**: phone tab labels 13px, times 14px with tabular numbers, the word "Capo" 12px, the shortcut line 13px.
 
 ### Named Rules
-**The Small Type Rule.** While browsing, nothing but titles and the tuner's note exceeds 17px. Hierarchy comes from weight and ink step, not size.
+**The Root First Rule.** In the panel the root of the chord is large and the rest is .45em, so Cmaj7 reads as a big C. In the next chord, which is small already, the rest is .65em, so F#m never reads as F#. The name is sized to fit the room from its number of letters (`--n`) and never wraps.
 
-**The Large Sheet Rule** (owner-chosen, 2026-11-14). The "Large" pill or the S key sizes the song page for arm's length, and the choice is remembered across songs and reloads; the first press of play turns it on if no choice was ever made. Large: lyrics 21px, chord pills 15px / 700 with 6px 9px padding and an 8px radius (7px 11px on chord-only rows), pill slot 35px; resting lines `ink-2`, the next line rosewood (`rose`); the column widens to 940px and a wrapped line hangs in 1.4em; diagrams 84px with 15px names (desktop widths only); the capo number in the player and the "Capo 3" by the title go to 15px.
+**The Still Words Rule.** Every sheet line has the same weight. The current line goes to full ink and gets a .035em text stroke. That makes it look bolder without moving a word.
 
-**The Pale Lyric Rule** (darkened one step, owner-chosen 2026-11-14). Lyrics are light weight and pale (`ink-3`), step to `ink-2` for the next line and to full `ink` at 400 for the current line. Chinese characters join without the word gap.
+**The Large Sheet Rule.** The size button or S switches the sheet size. The choice is remembered. If it was never chosen, the first press of play turns the large sheet on.
 
 ## Layout
 
-A 248px sidebar (mark, nav of Your songs / Playlists / Tuner / Spotify, link box, your songs, playlists, recently played) beside a scrolling main area. Content sits in a centred column (max 700px; padding 34px 40px 150px; the bottom room clears the player). Chord diagrams scroll sideways, bleed to the column edge, and stick to the top of the main area (cream ground, soft hairline below) while the sheet scrolls under them. The floating player, or the edit bar in its place, is centred over the main area, not the window, and a 110px cream fade sits under it while a song is open (dropped in edit mode). A song opened from a playlist gets a one-line context bar above its title: playlist name, "2 of 5", Previous and Next pills.
+### Phones
+The base layout is for a phone held upright.
 
-The tuner stacks centred with 18px gaps: dial, meter (max 420px), reading, string chips, Start.
+A bar with four tabs (66px) sits at the bottom: Songs, Playlists, Tuner, Add. It is hidden while a song is open and on the passcode page. Pages have 20px sides, 16px at 380px and below.
 
-Spacing is small and close: 1px between list rows, 6px between pills and sheet rows, 12px between diagrams and inside list rows, 18px between sidebar groups, tabs and tuner parts.
+An open song has three parts. The painted panel sticks to the top. The sheet scrolls under it. The dock is fixed at the bottom. The panel holds back, title and More, then the chord now, its diagram, and the next chord with its diagram. The dock holds the timeline, then the capo stepper, play, sheet size and loop.
 
-At 760px and below (phones) the sidebar becomes a fixed bottom tab bar: four equal columns, 52px tall items, 21px icons over 11px labels, cream with a 1px hairline on top, padded by the bottom safe area; the mark and sidebar lists hide and live on their own pages, and the link box moves to the top of the Your songs page. The home page opens with a Making shelf when songs are being made, waiting for the Mac or failed: the sidebar's rows at home-list size, busy dot included; it is gone when there are none. The column padding becomes 18px sides, top safe area plus 18px, and tab bar plus 110px at the bottom. The song's pill row (Capo, Transpose, More) wraps as it does on a desktop. The player and edit bar span the width less 20px and sit 8px above the tab bar. The More and Add to playlist menus become a bottom sheet 10px from the sides and 10px above the tab bar.
+Between the panel and the sheet, and scrolling away with it: artist, tempo and source link, transpose, Easiest capo, and tabs for the chord diagrams and the strumming.
 
-Under `(pointer: coarse)`, whatever the width, targets grow for a thumb: pills and row actions 36px (big pills 42px) at 13px, stepper buttons 30px, icon buttons 42px, play 46px, player 62px, timeline 36px, string chips 44 x 40px, touch tabs 14px, and chord pills, add slots and chips in edit mode to about 14px type with 12px padding.
+### Wide
+From 761px, or from 600px when the window is at most 500px high (a phone held sideways), the tabs become a 76px bar at the top with the Strum name on the left and an ink "Add a song" button on the right.
 
-All animation and transitions are dropped under reduced motion.
+The panel becomes a full-height left column, 36vw between 376px and 460px. The player sits at its foot, on the same paint. The sheet takes the rest, up to 1000px, with 56px sides. Page sides are at least 48px. Pages are at most 1320px wide. Playlist, tuner and add pages are at most 860px.
+
+Short wide windows drop the cover, the artist and the shortcut line, and put the chord now, its diagram and the next chord in one row.
+
+### Lists
+The song grid fills with columns of at least 150px, or 176px wide. Gaps are 20px by 14px, or 28px by 18px wide. The list view is one column of 64px swatches, at most 860px wide.
+
+### Touch and safe areas
+Buttons, fields and tabs are at least 44px tall. The 28px timeline has a 44px touch area. Smaller, on purpose: icon buttons in playlist rows are 40px wide, the capo buttons are 36px wide below 340px, and chords in edit mode are 40px tall. "Keep playing" is 40px, inside a card that is one link. Chords on the sheet are about 24px tall, inside a line that is itself a button.
+
+`--top`, `--foot`, `--left` and `--right` hold the safe-area insets. The panel, dock, tab bar, menus and error message add them to their padding or position.
+
+### Named Rules
+**The Glance Rule.** The chord now, the next chord and the current line are readable without looking for them. The sounding chord is ink on the sheet as well as large in the panel. While the song plays, the sheet scrolls the current line to the middle of the clear space. After you scroll by hand it waits 4 seconds before it follows again.
+
+**The Capo In Reach Rule.** The capo stepper is in the dock, so it stays in place while the sheet scrolls. Transpose is above the sheet and scrolls away.
+
+**The Hanging Line Rule.** A lyric line that wraps continues 1em in from the left, so it does not read as a new line.
 
 ## Elevation & Depth
 
-Mostly flat and tonal: paper on cream, joined by 1px hairlines drawn as `box-shadow: 0 0 0 1px` rings (or inset rings) rather than borders. Real shadows are soft, warm-brown, and reserved for things that float or sound.
+The page is flat. Panel, dock, cards and buttons have no shadow. Paint, tint and white separate them. The phone tab bar has a hairline above it.
 
 ### Shadow Vocabulary
-- **Float** (`0 0 0 1px line, 0 16px 36px -18px rgb(70 40 15 / 0.35)`): the player and the edit bar.
-- **Menu** (`0 0 0 1px line, 0 14px 30px -14px rgb(70 40 15 / 0.35)`): the Add to playlist dropdown and bottom sheet.
-- **Disc** (`0 0 0 3px paper, 0 0 0 4px line, 0 18px 34px -16px rgb(70 40 15 / 0.45)`): the processing disc; the tuner dial uses the same at 4px / 5px.
-- **Tuned** (`0 0 0 4px paper, 0 0 0 7px teal, 0 18px 34px -12px rgb(47 107 106 / 0.6)`): the tuner dial when the string is in tune.
-- **Now lift** (`0 3px 8px -3px rgb(47 107 106 / 0.6)`, with a 1px rise): the playing chord pill.
-- **Hairline ring** (`0 0 0 1px line-soft`): current nav item and song, hovered list row. Inset `line` rings draw the tuner meter and string chips; an inset `ink-4` ring outlines chord pills in edit mode, 1.5px `honey` when changed.
+- **Menu** (`0 12px 40px -8px rgb(23 32 43 / .45)`): the More and playlist menus.
+- **Popover** (`0 12px 32px -10px rgb(23 32 43 / .4)`): the diagram that opens when you tap a chord.
+- **Error** (`0 10px 28px -8px rgb(23 32 43 / .35)`): the error message.
+
+Two inset `box-shadow` rings are outlines, not shadows: the empty menu checkbox (2px grey) and the sounding chord in edit mode (3px ink).
 
 ### Named Rules
-**The Only Things That Float Rule.** Only the floating bar (player or edit bar), the playlist menu, the rosette discs (processing and tuner) and the sounding chord carry a drop shadow.
+**The Over The Page Rule.** Only a menu, the chord popover and the error message have a shadow.
 
 ## Shapes
 
-Soft, small rounded rectangles throughout, true circles for every rosette and status dot, and one larger radius for the floating bars. The radius steps as built:
+Controls are full pills or circles: the radius is half the height (22px at 44px). Painted areas have large soft corners. Covers have small ones.
 
-- **Bars** (1px, 2px, 3px): thin bars round to half their thickness: the meter's centre line (1px), the tuner needle and the timeline's end caps (2px), the processing step bars (3px).
-- **Small controls** (6px): stepper buttons, the word highlight in edit mode.
-- **Chord pills and small art** (7px): chord pills, add slots, edit-bar chips, 34px art and playlist tiles, the honey button inside the link box.
-- **Larger art and options** (8px): 44px art and tiles, menu options, the sidebar Spotify button, touch stepper buttons.
-- **Controls** (9px): pills, row actions, nav items, icon buttons, string chips, edit-bar input.
-- **Fields and rows** (10px): link and search boxes, sidebar songs, lyric rows.
-- **List rows** (11px): song list rows and the error band.
-- **Panels** (12px): the menu and the tuner meter.
-- **Floating bars** (17px): player and edit bar.
-- **Circles** (50%): rosettes, play button, tuner dial, status dots.
+- **Panels** (28px): painted panels, and on phones the lower corners of the song panel and the upper corners of the edit bar. In the wide column both have square corners.
+- **Menus** (26px on phones, 22px wide).
+- **Keep playing card** (20px).
+- **Swatches**: 16px in the grid, 14px in rows. The cover on it: 8px in the grid, 6px in rows, 10px when shown large.
+- **Diagram tiles** (16px), **song steps** (12px), **chords in edit mode** (12px), **chord choices in the edit bar** (14px).
+- **Sounding chord** (.45em).
 
-One-offs, not steps to reuse: 4px on the timeline's invisible hit area (only its focus ring shows it), 5px on the 16px menu checkbox, 14px on the album-art processing square.
+Icons are inline SVG in the current colour, on a 24px grid with round caps and strokes of 2 to 2.4px. The three dots of More use 3.6px. Play and pause are filled.
 
-Album art is a 7-8px rounded square. The timeline is thin rounded bars, one segment per sheet line. The "add chord" slot is the only dashed outline in the system.
+The app icon is a guitar pick in ink, tilted 14 degrees to the left, on ice blue. Its source is `scripts/icon.html`.
 
 ## Components
 
-### Chord Pills
-Borderless and soft; they whisper until they sound.
-- **Rest:** `pill` fill, `ink-2` text, 7px radius, 5px 7px padding (6px 9px on chord-only rows).
-- **Current line:** `pill-now` fill, rosewood text.
-- **Now:** teal fill, paper text, now-lift shadow and 1px rise; 250ms ease-out transition.
-- **Edit mode:** paper fill with an inset 1px `ink-4` outline and no rise; changed chords honey tint with a 1.5px honey ring; the selected chord teal with paper text. Chord-only rows show their slots. Words take a honey wash on hover (copy cursor).
-- **Add slot:** transparent, `ink-3` "+", 1px dashed `ink-4` outline, 7px radius, 12px type.
+### Buttons
+Plain pills.
+- **Primary:** ink with white text. "Keep playing", "Play from the start", "Start tuner", "Save", "Done". The big size is 52px tall.
+- **Secondary on paint:** white 60%, full white on hover.
+- **Secondary on white:** bare grey, with 14% ink mixed in on hover.
+- **Icon button:** a 44px circle with no fill. Hover is 10% ink. Pressed is ink with a white icon.
+- **Focus:** a 3px ink outline, 2px away. It moves inside the edge where it would be cut off.
+- **Disabled:** 45% opacity, 30% for icon buttons.
+- **Unavailable link** (Previous or Next at the end of a playlist): soft ink with no fill.
 
-### Edit Bar
-Takes the player's place, same Float shadow and 17px radius, paper, up to 620px wide. A rosette play button at its left plays from the line of the chord or word being edited (Space does the same). One row holds the message or a 32px cream input (14px / 600; teal outline on focus, red border when invalid) with Remove and Done; below, a wrapping row of chord chips (`pill` fill, 11.5px, 7px radius, `pill-now` and rosewood on hover); Cancel and Save pills close the mode.
+### Swatches and Song Lists
+The signature of the library. In the grid a square cover sits at 62% of the width of its swatch (aspect 1.16), with the name and artist under it. In rows the swatch is 64px with a 9px border of paint around the cover. The cover grows 6% on hover in the grid.
 
-### Pills and Buttons
-- **Shape:** 27px tall, 9px radius, 1px `line` border on paper, Label type.
-- **Honey:** honey tint with honey-line border and rosewood text: capo, primary actions such as "Play from the start", "Start tuner", "Log in with Spotify" (34px "big" size, 12.5px).
-- **Quiet:** transparent with `ink-2` text (Reset, Delete playlist, and Cancel under the processing steps).
-- **Hover:** border darkens to `ink-4`. Disabled: 55% opacity; a disabled Previous/Next in the context bar sits at 40%.
-- **Stepper:** a pill holding 19px square minus/plus buttons on 8% rosewood, tabular number between. The capo stepper ends in a small "Auto" button (11px / 600, same fill) that picks the capo with the easiest shapes.
-- **Song pill row:** only Transpose, Large (a toggle, honey tint when on), More and Reset (when capo or transpose is set). The capo lives in the floating player. More opens a menu of Edit chords, Add to playlist, Tune the guitar, Save as text, Save as a web page, Make again and Delete song; it reads "Saved" for 2s after chord edits are saved. Make again and Delete song are plain options like the rest (no clay red: that is for errors only), each asks first with a native confirm that names the song and says what is replaced or where it goes, and both are hidden on the hosted copy.
-- **Row action:** the same pill shape; turns honey on row hover; teal tint when the song is already made ("Open"); honey when queued.
-- **Icon button:** 32px, 9px radius, `ink-2`, `line-soft` on hover, honey tint when pressed; a 28px small size moves and removes songs in a playlist (30% opacity when disabled; 40px on touch).
+The song you played last leads the Songs page as a painted card with a 108px cover (116px wide) and a "Keep playing" button. A 12px ink dot marks a new song. The dot breathes while a song is being made.
 
-### Link Box and Search
-Paper field, 34px, 10px radius, 1px `line` border darkening to `ink-4` on focus, with the 2px teal focus ring; a small honey button sits inside it ("Make sheet"). The same field at 38px (13px text) creates a playlist, renames one and searches Spotify; 40px on the passcode screen; 42px on phones.
+A playlist swatch is a strip of up to six paints. The playlist page has the same strip, 92px tall, on top of a bare grey panel.
 
-### Add to Playlist Menu
-A paper panel (12px radius, 6px padding, Menu shadow, at least 230px) under the More pill, taking the More menu's place when Add to playlist is chosen there. Options are 12.5px / 500 rows with a 16px checkbox (inset `ink-4` ring; teal fill with a paper tick when the song is in that list), `line-soft` on hover; a 32px link box at the foot names a new playlist. On phones it is a bottom sheet with 15px options and 12px 10px padding.
-
-### Navigation
-Sidebar links: 13px / 500 `ink-2` with 16px stroked SVG icons, 9px radius. Hover: paper at 60%. Current: paper with a soft hairline ring, 600 weight. Tabs: 12.5px / 600 text on a hairline, the selected tab underlined by a 2px inset ink rule; a one-line key legend (11.5px, `ink-2`) sits at the right end of the tab row and hides on phones and touch screens. Phone tab bar: icon over 11px / 600 label, no fill; the current tab goes `ink` with a rosewood icon.
-
-### Lists
-Songs: 44px art, 600 title, `ink-2` artist, a row action or small icon buttons at the end, soft hairline between rows, paper and hairline ring on hover. Sidebar songs: 34px art, 12.5px title. Playlists use a honey-tint count tile (34px in the sidebar, 44px in lists, rosewood tabular number) in the art's place. The Spotify playlist header row puts a back pill and the name at 14px with 12px gaps; "More results" is a pill in a padded row at the list's end.
-
-### Floating Player (signature)
-Paper, 54px, 17px radius, Float shadow; the rosette play button, current time (ink, 600), a segmented timeline (one segment per line: `line`, teal when done, honey when looped; grows on hover; drag to loop), end time, the honey capo stepper (owner-chosen 2026-11-14, so the capo stays in reach while the sheet scrolls), and a 32px loop icon button (honey tint when pressed). Up to 720px wide, so the timeline keeps its length beside the capo. On phones the capo stepper takes a centred second row.
-
-### Rosette (signature)
-An ink centre, a thin paper ring and the abalone conic gradient: 17px brand mark, 38px play button (46px on touch), 44px passcode mark, 112px processing disc turning once per 9s, 168px tuner dial. With album art, the disc becomes a 14px-radius art square with a 40px turning rosette badge. The app icon (owner-chosen, 2026-11-13) is a honey celluloid guitar pick tilted -14°, with a faint pearl swirl, a diagonal gloss, a pale bevelled edge, a soft drop, and a pressed tone-on-tone rosette (two rings, no abalone), on cream (source `scripts/icon.html`).
-
-### Tuner
-The 168px rosette dial holds the note in Numeral type; it sits at 55% opacity while idle and gains the teal Tuned ring when in tune. Below, a 46px paper meter (12px radius, inset hairline) with tick marks every 10%, a teal-tint centre band and a 2px teal centre line; the 4px ink needle slides with the cents and turns teal in tune. Six string chips (36 x 32px, 9px radius, 13px / 700): paper with inset hairline at rest, honey when that string is heard, teal when it is in tune. A big honey pill starts and stops.
-
-### Processing Steps
-Five 6px bars in a row: teal when done, honey and breathing (1.6s) for the current step, `line` for the rest; the step text below updates in place. Under it sits one quiet "Cancel" pill, the page's only control. Pressed, it dims (disabled) while the step text reads "Stopping…", and the page returns to Your songs with no error band: a cancel is the owner's choice, not a failure.
+### Chord Panel (signature)
+The chord now is on the left with its diagram, and the next chord is at the right in soft ink. In the wide column the chord now has its own row above the diagrams. Before the song starts the panel shows the first chord. In a loop, the next chord after the last line is the loop's first chord.
 
 ### Chord Diagrams
-56px stroked SVG boxes: `ink-3` grid; `ink` nut, open and muted marks, dots, barres and fret numbers; the chord name above in 700 / 12px. A slash chord shows its own shape; where the dataset has none, the plain chord's shape with a 10.5px `ink-2` note under it ("Am7 shape"). The diagram of the chord sounding now sits on a paper tile (9px radius, soft hairline ring) with its name in teal, and the strip scrolls it to the middle.
+Drawn by chords.js as black lines and coloured with the current text colour. Above the sheet each one sits on a white 60% tile, and the tile of the sounding chord turns to the song's paint. A slash chord with no diagram of its own shows the plain chord, with a note under it such as "Am7 shape".
 
-### Error Band
-Sticky at the top of the main area, max 620px: error-band fill, 1px error-ring, clay-red 500 text, 11px radius, 9px 14px padding.
+### Sheet
+Chords sit over the word where they change. They have no box at rest. The sounding chord is an ink pill with white text. Tapping a chord opens its diagram. Tapping the rest of the line jumps there. A looped line has a band of full paint across the sheet. Chinese characters join without a word gap.
+
+### Dock
+- **Timeline:** one segment per line, 6px tall, 10px on hover, 20px for looped lines. Played is ink. Drag across it to loop lines.
+- **Capo stepper:** white 60% pill with minus, the number (850, 18px) and plus.
+- **Play:** a 64px ink circle in the middle. It shrinks to 94% while pressed.
+- **Size and loop:** icon buttons, ink when on.
+
+Keyboard: Space plays, left and right move a line, L loops, Shift with an arrow makes the loop longer, minus and plus move the capo, S changes the size. The wide player shows this line, except on touch screens and in short windows.
+
+### Edit Bar
+Takes the dock's place while you edit chords. It is full paint, with a 52px play button, a white field, and the song's chords as white 60% buttons. On the sheet, chords become white 40px buttons. A changed chord turns to the paint, the one you are changing is ink, and the sounding one has a 3px ink ring. The add button has a dashed outline, the only dashed line in the app.
+
+### Fields
+A 50px bare grey pill with grey placeholder text. The ink submit button sits inside it. On paint and on the playlist panel the field is white. Focus is a 3px ink outline around the whole pill.
+
+### Tabs and Navigation
+Tabs are 44px pills. The selected one is ink with white text. In the phone tab bar the current page has ink text at weight 800 and the others are grey. There is no fill behind it.
+
+### Menus
+On phones a white sheet 10px from the sides and bottom. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens.
+
+### Error Message
+A red tint pill fixed near the bottom, above the tab bar or the dock, up to 560px wide, with a close button.
+
+### Song in Progress
+A peach panel with the cover, title, five 60px chips and a Cancel button. Finished steps are filled with a paint each. The current one breathes. Steps to come are white 45%.
+
+### Tuner
+The panel is ice blue at rest, yellow while it hears a string, and mint when the string is in tune. The note is 168px. Under it an 8px ink needle moves over a white 45% meter with a white centre. Six round chips name the strings, and the one you are playing is ink.
+
+### Exported Page
+`STYLE` in sheet.py. Ink on white at 18px in one column of 50em, with chords at weight 800. It has no paint. It names Figtree but does not include it, so another device shows its system font.
+
+### Motion
+One curve, `cubic-bezier(.16, 1, .3, 1)`. Hover and chords change in .15 to .2s, sheet lines in .3s, paint in .35s, song steps in .4s. The only repeating motion is the 1.6s breathing of work in progress. Reduced motion turns off all animation, transitions and smooth scrolling.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep honey for capo, loop and the thing in hand, and teal for now, done and right (The Two Jobs Rule).
-- **Do** keep type small: 13px UI, 11-11.5px labels, 16px light lyrics, 26px titles (24px on phones); only the tuner note is large.
-- **Do** draw hairlines as 1px `line` / `line-soft` and float only the player or edit bar, the menu, the rosette discs and the sounding chord.
-- **Do** use the abalone rosette only for play, the brand mark, processing and the tuner dial.
-- **Do** draw icons as inline stroked SVG (1.4-1.8px strokes, round caps).
-- **Do** grow targets under `(pointer: coarse)` and keep phone text fields at 16px.
+- **Do** set `--p` and mix tints from it with `color-mix`, so any page works in all eight paints.
+- **Do** use the same paint for a song on every page, from `paintOf(id)`.
+- **Do** use ink for the main action and white 60% for the other controls on paint.
+- **Do** keep text at 4.5:1 or more on all eight paints and their tints.
+- **Do** keep buttons and fields at least 44px tall, and add the safe-area insets to anything at a screen edge.
+- **Do** keep the capo in the dock and keep every keyboard shortcut working.
+- **Do** light up the current line with ink and text stroke, so no word moves.
+- **Do** respect reduced motion.
 
 ### Don't:
-- **Don't** give chord pills borders, or size them outside the two scales: borderless, 11px and 7px radius while browsing, 15px and 8px radius on the large sheet. Only edit mode outlines them (an inset ring) and, on touch, enlarges them.
-- **Don't** add toolbars or panels around the sheet; controls live in the pill row and one floating bar (player or edit bar, never both).
-- **Don't** go dark, neon or dashboard-like; don't add a monospace chord grid.
-- **Don't** copy the Strum app's logo, name styling or assets.
-- **Don't** invent logos, illustrations or photography; album art comes from the song source only, and the app icon is the honey pick.
+- **Don't** make a dark screen or a techy look.
+- **Don't** add panels or controls around the sheet. Extra actions go in the More menu.
+- **Don't** add a second strong colour or colour text with a paint.
+- **Don't** put grey text on paint. Use soft ink.
+- **Don't** put a shadow on anything that is part of the page.
+- **Don't** paint the swatch of a song that is not made yet.
+- **Don't** use gradients.

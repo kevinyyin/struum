@@ -153,12 +153,13 @@ def render_txt(sheet: dict) -> str:
     return "\n".join(out)
 
 
-STYLE = """body{font-family:sans-serif;max-width:60em;margin:2em auto;padding:0 1em}
-.row{margin:1em 0}.w{display:inline-block;vertical-align:bottom;margin-right:.4em}
-.chord{display:inline-block;border:1px solid #888;border-radius:3px;padding:0 .3em;
-margin-right:.2em;font-weight:bold;font-size:.85em}
-.w .chord{display:block;width:max-content;margin-bottom:.1em}
-.w.join{margin-right:0}.strum{white-space:pre}"""
+STYLE = """body{font:500 18px/1.35 Figtree,system-ui,sans-serif;color:#17202b;max-width:50em;margin:2em auto;padding:0 1em}
+h1{font-size:2.2em;font-weight:850;letter-spacing:-.03em;line-height:1.05;margin:0}h2{font-size:1.1em;font-weight:600;margin:.3em 0 1em}
+a{color:inherit}p{color:#5b6470;font-size:.85em}
+.row{margin:.9em 0;break-inside:avoid}.w{display:inline-block;vertical-align:bottom;margin-right:.28em}
+.chord{display:inline-block;margin-right:.9em;font-weight:800;font-size:.85em}
+.cs{display:block;white-space:nowrap}.cs .chord{margin-right:.4em}
+.w.join{margin-right:0}.strum{white-space:pre-wrap}"""
 
 
 def render_html(sheet: dict) -> str:
@@ -173,7 +174,7 @@ def render_html(sheet: dict) -> str:
             inner = "".join(
                 # no word gap between two wide characters, as on the page and in the .txt
                 f'<span class="w{" join" if n and _wide(w["text"][-1:]) and _wide(n["text"][:1]) else ""}">'
-                + "".join(chord(c) for c in w["chords"]) + e(w["text"]) + "</span>"
+                + (f'<span class="cs">{"".join(chord(c) for c in w["chords"])}</span>' if w["chords"] else "") + e(w["text"]) + "</span>"
                 for w, n in zip(ws, ws[1:] + [None]))
         body.append(f'<div class="row">{inner}</div>')
     return (f'<!DOCTYPE html><html lang="{e(sheet["language"])}"><head><meta charset="utf-8">'

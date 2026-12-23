@@ -52,14 +52,6 @@ function showLogin(note = "") {
   $("sp-search").hidden = true;
   found = null;
   $("sp-list").replaceChildren();
-  $("sp-quick").replaceChildren();
-  $("sp-all").hidden = true;
-  const side = $("sp-side-msg");
-  side.replaceChildren(el("span", "", note ? `${note} ` : "See your Spotify songs here. "));
-  const b = el("button", "", "Log in with Spotify");
-  b.type = "button";
-  b.onclick = login;
-  side.append(el("br"), b);
 }
 $("sp-login").onclick = login;
 
@@ -95,7 +87,7 @@ const artOf = (t) => cover(t.album?.images); // largest first: the smallest that
 const bigArt = (t) => t.album?.images?.[0]?.url ?? ""; // saved with the song: the grid shows covers full width
 
 function art(t) {
-  const img = el("img", "art");
+  const img = el("img", "fld");
   img.alt = "";
   img.loading = "lazy";
   const src = artOf(t);
@@ -167,7 +159,7 @@ function drawPlaylistsTab(tab) {
   const list = $("sp-list");
   if (tab.needsLogin) {
     const li = el("li", "empty", "Strum needs one more Spotify permission to see your playlists. ");
-    const b = el("button", "pill honey", "Log in to Spotify again");
+    const b = el("button", "pill ink", "Log in to Spotify again");
     b.type = "button";
     b.onclick = login;
     li.append(el("br"), b);
@@ -176,7 +168,7 @@ function drawPlaylistsTab(tab) {
   if (!openPl) {
     list.replaceChildren(...tab.playlists.map((p) => {
       const li = el("li", "item");
-      const img = el("img", "art");
+      const img = el("img", "fld");
       img.alt = "";
       const src = cover(p.images);
       if (src.startsWith("https://")) img.src = src;
@@ -245,27 +237,10 @@ async function loadPlaylists() {
   return {name: "Playlists", playlists: lists};
 }
 
-function drawQuick() {
-  const recent = tabs.find((t) => t.name === "Recently played") ?? tabs.find((t) => t.tracks);
-  $("sp-quick").replaceChildren(...(recent?.tracks ?? []).slice(0, 3).map((t) => {
-    const li = el("li");
-    const b = el("button", "song");
-    b.type = "button";
-    b.append(art(t), text(t));
-    b.title = findSong(t.name, t.artists?.[0]?.name ?? "") ? "Open sheet" : "Make sheet";
-    b.onclick = () => { if (findSong(t.name, t.artists?.[0]?.name ?? "") || !canMakeSongs() || !isBusy()) pick(t); };
-    li.append(b);
-    return li;
-  }));
-  $("sp-side-msg").replaceChildren();
-  $("sp-all").hidden = !recent;
-}
-
 const dedupe = (tracks) => { const seen = new Set(); return tracks.filter((t) => !seen.has(t.id) && seen.add(t.id)); };
 
 async function showLists() {
   msg("Loading your songs…");
-  $("sp-side-msg").textContent = "Loading your Spotify songs…";
   let results;
   try {
     results = await Promise.all([...LISTS.map(async ([name, path]) => {
@@ -281,14 +256,10 @@ async function showLists() {
   } catch (e) {
     if (e === "expired") { store.del("sp_token"); return showLogin("Your Spotify login expired."); }
     msg("Could not load your Spotify songs. Check your connection and reload.");
-    $("sp-side-msg").textContent = "Could not load your Spotify songs.";
     return;
   }
   tabs = results.filter(Boolean);
-  if (!tabs.length) {
-    $("sp-side-msg").textContent = "Spotify did not allow reading your songs.";
-    return msg("Spotify did not allow reading your songs.");
-  }
+  if (!tabs.length) return msg("Spotify did not allow reading your songs.");
   msg("");
   $("sp-login").hidden = true;
   $("sp-search").hidden = false;
@@ -302,7 +273,6 @@ async function showLists() {
     return b;
   }));
   drawList();
-  drawQuick();
 }
 
 // Search all of Spotify as you type (a short pause first, and only the latest answer is shown).
@@ -339,7 +309,7 @@ $("sp-search").addEventListener("submit", (e) => {
 });
 $("sp-q").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("sp-q").value = ""; search(""); } });
 
-window.addEventListener("library", () => { if (tabs.length) { drawList(); drawQuick(); } });
+window.addEventListener("library", () => { if (tabs.length) drawList(); });
 window.addEventListener("busy", () => { if (tabs.length) drawList(); });
 
 async function init() {
@@ -348,12 +318,11 @@ async function init() {
   if (cfg.can_make === false) $("sp-sub").textContent = "Make sheet asks your Mac: it checks every few minutes while the Strum app is running there, and the song appears here when it's done.";
   if (!clientId) {
     msg("Spotify needs a client ID in .env. See README.md for the two-minute setup.");
-    $("sp-side-msg").textContent = "Add a Spotify client ID to .env to see your songs here.";
     return;
   }
   const q = new URLSearchParams(location.search);
   if (q.has("code") || q.has("error")) {
-    history.replaceState(null, "", location.pathname + "#/spotify");
+    history.replaceState(null, "", location.pathname + "#/add");
     const state = store.get("sp_state");
     store.del("sp_state");
     let note = "";

@@ -17,7 +17,6 @@ const li = (child) => { const e = el("li"); e.append(child); return e; };
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;
 const VID = /^[\w-]{6,20}$/;
 const audio = $("audio");
-const narrow = matchMedia("(max-width: 760px)"); // phones: a home page and a bottom bar instead of the sidebar
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // localStorage can throw (blocked storage), so every access is guarded.
@@ -38,7 +37,8 @@ let scale = SHARP; // spelling follows the displayed key; set in refresh
 let db = null;
 fetch("/static/guitar.json").then((r) => r.json()).then((j) => { db = j; drawInfo(); }).catch(() => {});
 
-const setError = (s) => { $("error").textContent = s; };
+const setError = (s) => { $("error-text").textContent = s; $("error").hidden = !s; };
+$("error-close").onclick = () => setError("");
 
 // Local server: can_make true. Hosted copy (Vercel): false, and the library sits behind a passcode.
 export const config = fetch("/api/config").then((r) => r.json()).catch(() => ({}));
@@ -50,21 +50,23 @@ let locked = false;
 /* ---------- library ---------- */
 
 let library = [];
-const SIDE_SONGS = 6; // the sidebar shows the newest few; the Your songs page shows them all
 
-// Sidebar sections fold away; which ones are folded is remembered.
-const folds = new Set(JSON.parse(store.get("strum_folds") || "[]"));
-for (const b of document.querySelectorAll(".fold")) {
-  const section = b.closest(".side-group"), key = b.dataset.fold;
-  const set = (closed) => { section.classList.toggle("folded", closed); b.setAttribute("aria-expanded", String(!closed)); };
-  set(folds.has(key));
-  b.onclick = () => {
-    const closed = !section.classList.contains("folded");
-    set(closed);
-    if (closed) folds.add(key); else folds.delete(key);
-    store.set("strum_folds", JSON.stringify([...folds]));
-  };
+// Every song has its own paint (style.css: --paint-0 to --paint-7). It comes from the song's id, moved on when one of the
+// two songs made before it already has it, so neighbours differ and a new song never repaints the older ones.
+const PAINTS = 8;
+let paints = new Map();
+function mixPaints() {
+  paints = new Map();
+  const last = [];
+  for (const s of [...library].reverse()) {
+    let n = [...s.video_id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAINTS;
+    while (last.includes(n)) n = (n + 1) % PAINTS;
+    paints.set(s.video_id, n);
+    last.push(n);
+    if (last.length > 2) last.shift();
+  }
 }
+const paintOf = (id) => `--paint-${paints.get(id) ?? 0}`;
 
 /* ---------- the website's queue (hosted copy only): songs your Mac makes ---------- */
 
@@ -135,14 +137,16 @@ export function findSong(title, artist) {
 
 // Spotify names a cover's size in its address: songs keep the 640 px one, lists only need the 300 px one.
 const smallArt = (url) => url.replace("/ab67616d0000b273", "/ab67616d00001e02");
-const thumb = (id, big = false) => {
-  const img = el("img", "art");
+const thumb = (id, big = false) => { // the cover on a swatch of the song's paint
+  const box = el("span", "fld"), img = el("img");
+  box.style.setProperty("--p", `var(${paintOf(id)})`);
   img.alt = "";
   img.loading = "lazy"; // before src: pages that are not showing load nothing
   const cover = songById(id)?.art;
   img.src = (big ? cover : cover && smallArt(cover)) || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`; // a Spotify pick keeps its cover
   img.onerror = () => { img.removeAttribute("src"); };
-  return img;
+  box.append(img);
+  return box;
 };
 
 // A song's second line in lists: the artist, and the capo you use if any.
@@ -160,13 +164,13 @@ function songLink(s, cls, bigCover = false) {
   return a;
 }
 
-// Songs on their way: the one this page is making, then the website's queue, with any that failed.
-function makingRows(cls) {
+// Songs on their way, not painted yet: the one this page is making, then the website's queue, with any that failed.
+function makingRows() {
   const row = (tag, title, note, art, busy) => {
-    const a = el(tag, cls), text = el("div");
+    const a = el(tag, "item"), text = el("div");
     text.append(el("b", "", title), el("span", "who", note));
-    let pic = el("span", "art ring");
-    if (art) { pic = el("img", "art"); pic.alt = ""; pic.src = art; }
+    const pic = el("span", "fld");
+    if (art) { const img = el("img"); img.alt = ""; img.src = art; pic.append(img); }
     a.append(pic, text);
     if (busy) a.append(el("i", "dot busy"));
     return a;
@@ -186,50 +190,59 @@ function makingRows(cls) {
 }
 
 function drawLibrary() {
-  const side = $("side-songs");
-  side.replaceChildren(...makingRows("song"));
-  for (const s of library.slice(0, SIDE_SONGS)) side.append(li(songLink(s, "song")));
-  $("songs-all").hidden = library.length <= SIDE_SONGS;
-  $("songs-all").textContent = `All ${library.length}`;
-  if (!library.length && !job) side.append(el("li", "side-note", "Songs you make show up here."));
-
-  $("songs-sub").textContent = library.length
-    ? `${library.length} ${library.length === 1 ? "sheet" : "sheets"}, newest first.`
-    : "";
-  $("songs-tools").hidden = !library.length;
+  $("making").replaceChildren(...makingRows());
+  $("making-link").hidden = !job;
+  $("making-link").textContent = job ? (job.cancelling ? "Stopping…" : `Making… ${job.step + 1} of ${job.steps}`) : "";
+  $("songs-search").hidden = $("songs-view").hidden = !library.length;
   drawSongs();
   drawPlaylists();
 }
 
-// The Your songs page, narrowed by its search box: title and artist, ignoring case, accents and punctuation.
+// The songs page, narrowed by its search box: title and artist, ignoring case, accents and punctuation.
 const fold = (s) => (s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function drawSongs() {
   const q = fold($("songs-q").value);
   const shown = q ? library.filter((s) => fold(`${s.title} ${s.artist}`).includes(q)) : library;
   const list = $("songs-list"), grid = list.classList.contains("grid");
-  list.replaceChildren(...shown.map((s) => {
+  const last = q ? null : songById(recent().find(songById)); // the song you played last leads, as a card
+  list.replaceChildren(...shown.filter((s) => s !== last).map((s) => {
     const li = el("li");
     const a = songLink(s, "item", grid);
     a.append(el("span", "t", s.duration ? fmt(s.duration) : ""));
     li.append(a);
     return li;
   }));
-  if (!library.length) list.append(el("li", "empty", "No songs yet. Paste a YouTube link, or pick a song from Spotify."));
-  else if (!shown.length) list.append(el("li", "empty", `None of your songs match "${$("songs-q").value.trim()}".`));
+  if (last) {
+    const a = songLink(last, "item", true);
+    a.querySelector("div").append(el("span", "pill ink", "Keep playing"));
+    const li = el("li", "keep");
+    li.style.setProperty("--p", `var(${paintOf(last.video_id)})`);
+    li.append(a);
+    list.prepend(li);
+  }
+  if (!library.length && !$("making").childElementCount) {
+    const li = el("li", "empty", "No songs yet. Paste a YouTube link or pick a song from Spotify, and its chord sheet shows up here.");
+    const go = link("#/add", "Add a song");
+    go.className = "pill ink big";
+    li.append(go);
+    list.append(li);
+  }
+  else if (library.length && !shown.length) list.append(el("li", "empty", `None of your songs match "${$("songs-q").value.trim()}".`));
 }
 $("songs-q").addEventListener("input", drawSongs);
 $("songs-search").addEventListener("submit", (e) => e.preventDefault());
 $("songs-q").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("songs-q").value) { $("songs-q").value = ""; drawSongs(); } });
 
-// Your songs as a list or a grid of covers; the choice is remembered.
+// A grid of covers or a list; the choice is remembered. The button shows the one you would switch to.
 function setSongsView(v) {
-  $("songs-list").classList.toggle("grid", v === "grid");
-  for (const b of $("songs-view").children) b.setAttribute("aria-pressed", String(b.dataset.view === v));
-  store.set("strum_songs_view", v);
+  const grid = v !== "list", b = $("songs-view");
+  $("songs-list").classList.toggle("grid", grid);
+  b.replaceChildren(svg(grid ? "list" : "grid"));
+  b.setAttribute("aria-label", grid ? "Show as a list" : "Show as a grid");
+  b.title = b.getAttribute("aria-label");
+  b.onclick = () => { setSongsView(grid ? "list" : "grid"); store.set("strum_songs_layout", grid ? "list" : "grid"); };
   drawSongs(); // the grid shows larger covers
 }
-for (const b of $("songs-view").children) b.onclick = () => setSongsView(b.dataset.view);
-setSongsView(store.get("strum_songs_view") === "grid" ? "grid" : "list");
 
 async function loadLibrary() {
   try {
@@ -240,6 +253,7 @@ async function loadLibrary() {
   document.body.classList.toggle("locked", locked);
   await config; // hosted or local is known before anything shows
   document.body.classList.remove("booting");
+  mixPaints();
   drawLibrary();
   window.dispatchEvent(new Event("library"));
 }
@@ -256,7 +270,7 @@ let shownPl = null; // the playlist page's id
 let autoplay = false; // set when a playlist moves on to its next song
 let undo = null; // the last song removed from a playlist: {pl, songs before, title}
 let held = null; // the song a playlist stopped in front of, because the capo has to move first
-const ICON = {plus: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`, back: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, up: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, down: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, x: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`, check: `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 2.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
+const ICON = {list: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`, grid: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`, plus: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`, back: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, up: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, down: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`, x: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`, check: `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 2.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
 export const svg = (name) => { const s = el("span"); s.innerHTML = ICON[name]; return s.firstChild; }; // fixed markup only
 const plById = (id) => playlists.find((p) => p.id === id);
 const songById = (id) => library.find((s) => s.video_id === id);
@@ -315,117 +329,39 @@ async function createPlaylist(name, songs = []) {
   return (await savePlaylists((all) => [...all, p])) ? p : null;
 }
 
-function plTile(p) {
-  const t = el("span", "pltile", String(listSongs(p).length));
-  t.setAttribute("aria-hidden", "true");
-  return t;
+// A playlist is a strip of its songs' paints.
+function strip(p) {
+  const box = el("span", "fld strip");
+  box.append(...listSongs(p).slice(0, 6).map((id) => { const i = el("i"); i.style.setProperty("--p", `var(${paintOf(id)})`); return i; }));
+  return box;
 }
 
 function drawPlaylists() {
-  // sidebar
-  $("side-playlists").replaceChildren(...playlists.map((p) => {
-    const a = el("a", "song");
-    a.href = `#/playlist/${p.id}`;
-    a.dataset.pl = p.id;
-    const text = el("div");
-    text.append(el("b", "", p.name), el("span", "who", plural(listSongs(p).length, "song")));
-    a.append(plTile(p), text);
-    return li(a);
-  }));
-  if (!playlists.length) $("side-playlists").append(el("li", "side-note", plNote || "Group songs into playlists from any song's page."));
-  // playlists page
-  $("pls-sub").textContent = playlists.length ? plural(playlists.length, "playlist") : "";
   $("pls-list").replaceChildren(...playlists.map((p) => {
     const a = el("a", "item");
     a.href = `#/playlist/${p.id}`;
     const text = el("div");
-    const n = listSongs(p);
-    text.append(el("b", "", p.name), el("span", "who", n.length ? n.map((id) => tidy(songById(id).title, songById(id).artist).title).join(", ") : "No songs yet"));
-    a.append(plTile(p), text, el("span", "t", plural(n.length, "song")));
+    text.append(el("b", "", p.name), el("span", "who", plural(listSongs(p).length, "song")));
+    a.append(strip(p), text);
     return li(a);
   }));
   if (!playlists.length) $("pls-list").append(el("li", "empty", plNote || "No playlists yet. Name one above, then add songs from its page or from any song."));
   if (view === "playlist") drawPlaylistPage();
   if (current.sheet) { drawContext(); if (!$("pl-menu").hidden) drawMenu(); }
-  markCurrent();
-  drawHome();
 }
-
-/* ---------- home (phones): artists, playlists, continue playing, your songs ---------- */
 
 const recent = () => { try { return JSON.parse(store.get("strum_recent") || "[]"); } catch { return []; } }; // song ids, last opened first
-const card = (href, cover, title, sub) => {
-  const a = el("a", "card");
-  a.href = href;
-  a.append(cover, el("b", "", title), el("span", "who", sub));
-  return a;
-};
-const chevron = () => { const s = el("span", "chev"); s.innerHTML = `<svg width="9" height="15" viewBox="0 0 10 16" aria-hidden="true"><path d="m2 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; return s; };
-
-function drawHome() {
-  if (!narrow.matches) return;
-  const q = fold($("home-q").value);
-  $("home-shelves").hidden = !!q;
-  $("home-results").hidden = !q;
-  if (q) {
-    const shown = library.filter((s) => fold(`${s.title} ${s.artist}`).includes(q));
-    $("home-results").replaceChildren(...shown.map((s) => li(songLink(s, "item"))));
-    if (!shown.length) $("home-results").append(el("li", "empty", `None of your songs match "${$("home-q").value.trim()}".`));
-    return;
-  }
-  const making = makingRows("item");
-  $("home-making-group").hidden = !making.length;
-  $("home-making").replaceChildren(...making);
-  $("home-empty").hidden = library.length > 0 || making.length > 0;
-
-  const artists = new Map(); // artist -> newest song id, newest first
-  for (const s of library) { const a = tidy(s.title, s.artist).artist; if (a && !artists.has(a)) artists.set(a, s.video_id); }
-  $("home-artists").replaceChildren(...[...artists].slice(0, 16).map(([name, id]) => {
-    const a = el("a", "artist");
-    a.href = "#/songs";
-    a.onclick = () => { $("songs-q").value = name; drawSongs(); };
-    a.append(thumb(id), el("span", "", name));
-    return a;
-  }));
-  $("home-artists").hidden = !artists.size;
-
-  $("home-pls-group").hidden = !library.length;
-  const newCover = el("span", "cover new");
-  newCover.append(svg("plus"));
-  $("home-pls").replaceChildren(...playlists.map((p) => {
-    const ids = listSongs(p), cover = el("span", ids.length >= 4 ? "cover four" : "cover");
-    if (ids.length) cover.append(...ids.slice(0, ids.length >= 4 ? 4 : 1).map((id) => thumb(id, true))); else cover.append(plTile(p));
-    return card(`#/playlist/${p.id}`, cover, p.name, plural(ids.length, "song"));
-  }), card("#/playlists", newCover, "New playlist", ""));
-
-  const ids = new Set(library.map((s) => s.video_id));
-  const played = recent().filter((id) => ids.has(id));
-  const cont = (played.length ? played.map(songById) : library).slice(0, 3);
-  $("home-recent-group").hidden = !cont.length;
-  $("home-recent").replaceChildren(...cont.map((s) => { const a = songLink(s, "item"); a.append(chevron()); return li(a); }));
-
-  $("home-songs-group").hidden = !library.length;
-  $("home-songs").replaceChildren(...library.slice(0, 12).map((s) => {
-    const {title, artist} = tidy(s.title, s.artist), cover = el("span", "cover");
-    cover.append(thumb(s.video_id, true));
-    const c = card(`#/song/${s.video_id}`, cover, title || "Untitled", artist || "YouTube");
-    c.dataset.id = s.video_id;
-    return c;
-  }));
-}
-$("home-q").addEventListener("input", drawHome);
-$("home-search").addEventListener("submit", (e) => { e.preventDefault(); $("home-q").blur(); });
-$("home-q").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("home-q").value) { $("home-q").value = ""; drawHome(); } });
 
 function drawPlaylistPage() {
   const p = plById(shownPl);
   if (!p) { location.hash = "#/playlists"; return; }
   if ($("pl-rename").hidden) $("pl-title").textContent = p.name;
+  $("pl-strip").replaceChildren(strip(p));
   const ids = listSongs(p);
   const total = ids.reduce((sum, id) => sum + (songById(id).duration || 0), 0);
   $("pl-sub").textContent = ids.length ? `${plural(ids.length, "song")} · ${fmt(total)}` : "No songs yet. Add some below.";
   if (undo?.pl === p.id) {
-    const back = el("button", "pill quiet", `Undo removing “${undo.title}”`);
+    const back = el("button", "pill", `Undo removing “${undo.title}”`);
     back.type = "button";
     back.onclick = () => { const {songs} = undo; undo = null; edit(p.id, (q) => ({...q, songs})); };
     $("pl-sub").append(back);
@@ -507,7 +443,7 @@ $("pl-rename").addEventListener("submit", async (e) => {
 $("pl-rename-name").addEventListener("keydown", (e) => { if (e.key === "Escape") endRename(); });
 $("pl-delete").onclick = async () => {
   const p = plById(shownPl);
-  if (p && confirm(`Delete the playlist "${p.name}"? Its songs stay in Your songs.`)
+  if (p && confirm(`Delete the playlist "${p.name}"? Its songs stay in Songs.`)
       && await savePlaylists((all) => all.filter((q) => q.id !== p.id))) location.hash = "#/playlists";
 };
 
@@ -525,17 +461,20 @@ function drawContext() {
   const ids = p ? listSongs(p) : [];
   const i = current.sheet ? ids.indexOf(current.sheet.video_id) : -1;
   box.hidden = i < 0;
+  $("back").href = i < 0 ? "#/" : `#/playlist/${p.id}`;
+  $("back").setAttribute("aria-label", `Back to ${i < 0 ? "songs" : p.name}`);
+  $("back-name").textContent = i < 0 ? "Songs" : p.name;
   if (i < 0) return;
-  const step = el("span", "step");
-  for (const [d, label] of [[-1, "Previous"], [1, "Next"]]) {
+  const step = el("span", "pills");
+  for (const [d, label] of [[-1, "Previous"], [1, "Next song"]]) {
     const id = neighbor(d);
     const a = el(id ? "a" : "span", "pill", label);
     if (id) a.href = `#/song/${id}/in/${p.id}`; else a.setAttribute("aria-disabled", "true");
     step.append(a);
   }
-  box.replaceChildren(link(`#/playlist/${p.id}`, p.name), ` · ${i + 1} of ${ids.length}`, step);
+  box.replaceChildren(el("span", "", `${p.name}, ${i + 1} of ${ids.length}`), step);
   if (held === current.sheet.video_id) {
-    const go = el("button", "pill honey", ctl.capo ? `Move the capo to ${ctl.capo}, then press play` : "Take the capo off, then press play");
+    const go = el("button", "pill ink", ctl.capo ? `Move the capo to ${ctl.capo}, then press play` : "Take the capo off, then press play");
     go.type = "button";
     go.onclick = () => audio.play();
     box.append(go);
@@ -560,7 +499,7 @@ function drawMenu() {
     return b;
   }));
   if (!playlists.length) menu.append(el("p", "none", "No playlists yet."));
-  const form = el("form", "paste");
+  const form = el("form", "field");
   const input = el("input");
   input.placeholder = "New playlist";
   input.value = typed;
@@ -574,7 +513,7 @@ function drawMenu() {
   menu.append(form);
   if (at >= 0) (stops()[at] ?? input).focus();
 }
-// One "More" pill holds the things you do now and then; Add to playlist swaps its menu for the playlist one.
+// One "More" button holds the things you do now and then; Add to playlist swaps its menu for the playlist one.
 const closeMenu = () => { $("more-menu").hidden = $("pl-menu").hidden = true; $("more").setAttribute("aria-expanded", "false"); };
 const openMenu = (id) => {
   closeMenu();
@@ -604,7 +543,7 @@ $("remake").onclick = () => {
 };
 $("delete-song").onclick = async () => {
   const id = current.sheet.video_id, {title} = tidy(current.sheet.title, current.sheet.artist);
-  if (!confirm(`Delete "${title || "Untitled"}"? It leaves Your songs and your playlists. `
+  if (!confirm(`Delete "${title || "Untitled"}"? It leaves Songs and your playlists. `
     + "Its files move to the data/trash folder, so you can get it back.")) return;
   let r = null;
   try { r = await fetch(`/api/songs/${id}`, {method: "DELETE"}); } catch { /* reported below */ }
@@ -810,8 +749,8 @@ $("eb-save").onclick = async () => {
   sheets.set(id, saved);
   current.sheet = saved;
   stopEditing();
-  $("more").textContent = "Saved";
-  setTimeout(() => { $("more").textContent = "More"; }, 2000);
+  $("more-msg").textContent = "Saved";
+  setTimeout(() => { $("more-msg").textContent = ""; }, 2000);
 };
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !editing) return;
@@ -820,7 +759,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- views ---------- */
 
-const VIEWS = ["home", "login", "job", "song", "songs", "spotify", "playlists", "playlist", "tuner"];
+const VIEWS = ["login", "job", "song", "songs", "add", "playlists", "playlist", "tuner"];
 let view = "songs";
 
 function show(v) {
@@ -830,29 +769,17 @@ function show(v) {
   view = v;
   for (const name of VIEWS) $(`view-${name}`).hidden = name !== v;
   $("player").hidden = v !== "song" || !current.sheet;
-  document.body.classList.toggle("playing-view", !$("player").hidden);
+  document.body.classList.toggle("on-song", v === "song");
+  const paint = v === "song" && current.sheet ? paintOf(current.sheet.video_id) : ""; // the page takes the song's paint
+  document.body.style.setProperty("--p", paint && `var(${paint})`);
+  document.querySelector("meta[name=theme-color]").content = paint ? getComputedStyle(document.documentElement).getPropertyValue(paint).trim() : "#ffffff";
   if (v !== "song") { audio.pause(); closeMenu(); hideChord(); } // the player lives on the song page
   if (v !== "tuner") stopTuner(); // the microphone is only on while the tuner page is open
   if (v === "song") settle(); // a sheet drawn while hidden has no layout yet
   if (back && activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center", behavior: "instant"});
   document.title = v === "song" && current.sheet ? `${$("title").textContent} · Strum` : "Strum";
-  const fromList = v === "song" && inList;
-  for (const [id, on] of [["nav-songs", v === "songs" || (v === "song" && !fromList)], ["nav-playlists", v === "playlists" || v === "playlist" || fromList],
-    ["nav-spotify", v === "spotify"], ["nav-tuner", v === "tuner"]]) {
-    if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
-  }
-  const tab = v === "tuner" ? "bar-tuner" : v === "spotify" || v === "job" ? "bar-add" : "bar-home";
-  for (const a of $("bar").children) if (a.id === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  markCurrent();
-}
-
-function markCurrent() {
-  const id = view === "song" && !inList ? current.sheet?.video_id : null;
-  const pl = view === "playlist" ? shownPl : view === "song" ? inList : null;
-  for (const a of document.querySelectorAll("#side-songs a.song, #side-playlists a.song")) {
-    if ((a.dataset.id && a.dataset.id === id) || (a.dataset.pl && a.dataset.pl === pl)) a.setAttribute("aria-current", "page");
-    else a.removeAttribute("aria-current");
-  }
+  const tab = {playlist: "playlists", job: "add", song: "songs"}[v] ?? v;
+  for (const a of $("nav").children) if (a.id === `nav-${tab}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
 }
 
 let keepError = false; // an error that sent us home must survive the hash change it caused
@@ -861,17 +788,14 @@ async function route() {
   if (keepError) keepError = false; else setError("");
   if (locked) return show("login");
   const [, name, id, , listId] = location.hash.split("/");
-  if (name === "spotify") return show("spotify");
+  if (name === "add" || name === "spotify") return show("add"); // #/spotify: its address before the two ways to add a song shared a page
   if (name === "tuner") return show("tuner");
   if (name === "playlists") return show("playlists");
   if (name === "playlist" && plById(id)) { shownPl = id; endRename(); show("playlist"); return drawPlaylistPage(); }
   if (name === "job") return job ? show("job") : (location.hash = "#/");
   if (name === "song" && VID.test(id || "")) return openSong(id, listId);
-  const home = name !== "songs" && narrow.matches;
-  if (home && $("songs-q").value) { $("songs-q").value = ""; drawSongs(); } // an artist picked here last time must not hide songs from See All
-  show(home ? "home" : "songs");
+  show("songs");
 }
-narrow.addEventListener("change", () => { drawHome(); if (view === "home" || view === "songs") route(); });
 
 async function openSong(id, listId = null) {
   inList = plById(listId) ? listId : null;
@@ -898,7 +822,7 @@ async function openSong(id, listId = null) {
     renderSheet(sheet);
   }
   if (fresh.delete(id)) { saveFresh(); drawLibrary(); }
-  if (recent()[0] !== id) { store.set("strum_recent", JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 20))); drawHome(); }
+  if (recent()[0] !== id) { store.set("strum_recent", JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 20))); drawSongs(); }
   show("song");
   drawContext();
   if (playNow) audio.play().catch(() => {});
@@ -967,6 +891,28 @@ function markShape() {
   for (const f of panel.children) f.classList.toggle("now", f.dataset.name === name);
   const f = panel.querySelector(".now");
   if (f) panel.scrollTo({left: f.offsetLeft - (panel.clientWidth - f.offsetWidth) / 2});
+  drawNow();
+}
+
+// The panel: the chord sounding now (before the song starts, its first one) and the next different one. In a loop, the next
+// chord after the last line is the loop's first.
+function drawNow() {
+  const at = Math.max(chordEls.indexOf(activeChord), 0), name = chordEls[at]?.textContent ?? "";
+  const looped = loop ? chordEls.filter((c) => { const r = rowEls.indexOf(c.closest(".row")); return r >= loop.from && r <= loop.to; }) : [];
+  const k = looped.indexOf(chordEls[at]);
+  const ahead = k < 0 ? chordEls.slice(at + 1) : [...looped.slice(k + 1), ...looped];
+  const next = ahead.find((c) => c.textContent !== name)?.textContent ?? "";
+  const box = $("chords-now"), key = `${name} ${next} ${!!db}`;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.hidden = !name;
+  $("next-chord").hidden = !next;
+  for (const [id, n] of [["now", name], ["next", next]]) {
+    const root = n.match(/^[A-G][#b]?/)?.[0] ?? n, rest = n.slice(root.length); // the root is what you read first: Cmaj7 is a big C
+    $(`${id}-name`).replaceChildren(root, ...(rest ? [el("small", "", rest)] : []));
+    $(`${id}-name`).style.setProperty("--n", root.length + rest.length * (id === "now" ? 0.45 : 0.65)); // its width in letters: long names are set smaller
+    $(`${id}-shape`).replaceChildren(...(n ? [shapeFigure(n)] : []));
+  }
 }
 
 function refresh() {
@@ -976,8 +922,6 @@ function refresh() {
   $("capo").textContent = ctl.capo;
   $("transpose").textContent = ctl.transpose > 0 ? `+${ctl.transpose}` : ctl.transpose;
   $("reset").hidden = !ctl.capo && !ctl.transpose;
-  $("capo-tag").hidden = !ctl.capo;
-  $("capo-tag").textContent = `Capo ${ctl.capo} · `;
   const id = current.sheet?.video_id;
   if (id) {
     const all = tunings();
@@ -1018,7 +962,7 @@ let settleTimer = 0;
 window.addEventListener("resize", () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 120); });
 document.fonts?.ready.then(() => settle());
 
-// The large sheet is sized for arm's length. The pill or S switches it, and the choice is remembered.
+// The large sheet is sized for arm's length. Its button or S switches it, and the choice is remembered.
 function setLarge(on) {
   document.body.classList.toggle("large-sheet", on);
   $("large").setAttribute("aria-pressed", String(on));
@@ -1070,7 +1014,9 @@ function renderSheet(sheet) {
 
   const by = $("by");
   by.replaceChildren();
-  if (shown.artist) by.append(`${shown.artist} · `);
+  $("artist").textContent = shown.artist || "";
+  $("song-art").replaceChildren(thumb(sheet.video_id, true));
+  if (shown.artist) by.append(el("span", "slim", `${shown.artist} · `)); // the Mac shows it under the title
   if (sheet.bpm) by.append(`${sheet.bpm} BPM · `);
   const src = link(sheet.url, "YouTube");
   src.title = sheet.url; // the matched video: a wrong match is one click away
@@ -1197,6 +1143,7 @@ function drawLoop() {
   const b = $("loop");
   b.setAttribute("aria-pressed", String(!!loop));
   const n = loop ? loop.to - loop.from + 1 : 0;
+  drawNow();
   b.setAttribute("aria-label", loop ? `Looping ${n} ${n === 1 ? "line" : "lines"}. Click to stop.` : "Loop the current line");
 }
 
@@ -1229,8 +1176,15 @@ let ticking = false;
 const showPlaying = (on) => {
   for (const b of [$("play"), $("eb-play")]) { b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Pause" : "Play"); }
 };
+// The screen stays on while a song plays: the phone is on a stand and nobody touches it. A refusal is ignored.
+let awake = null; // the promise of the lock, so a pause that comes before the lock is granted still releases it
+const letSleep = () => { awake?.then((lock) => lock?.release()); awake = null; };
+const stayAwake = () => { letSleep(); awake = navigator.wakeLock?.request("screen").catch(() => null); };
+for (const ev of ["pause", "emptied", "error"]) audio.addEventListener(ev, letSleep); // the end of a song fires pause; changing song mid-play fires only emptied
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !audio.paused && !audio.error) stayAwake(); }); // a hidden page loses the lock
 audio.addEventListener("play", () => {
   showPlaying(true);
+  stayAwake();
   if (!ticking) { ticking = true; tick(); }
   if (held) { held = null; drawContext(); }
   if (store.get("strum_large") === null) setLarge(true); // never chosen: the first play turns the large sheet on
@@ -1315,7 +1269,7 @@ function highlight(t) {
   track.addEventListener("pointerdown", (e) => { down = {x: e.clientX, row: Math.max(rowAt(timeAt(e.clientX)), 0), drag: false}; track.setPointerCapture(e.pointerId); });
   track.addEventListener("pointermove", (e) => {
     if (!down) return;
-    if (Math.abs(e.clientX - down.x) > 4) down.drag = true;
+    if (Math.abs(e.clientX - down.x) > (e.pointerType === "touch" ? 12 : 4)) down.drag = true; // a thumb rolls a little when it taps
     if (down.drag) { loop = {from: Math.min(down.row, Math.max(rowAt(timeAt(e.clientX)), 0)), to: Math.max(down.row, Math.max(rowAt(timeAt(e.clientX)), 0))}; drawLoop(); }
   });
   track.addEventListener("pointerup", (e) => {
@@ -1365,13 +1319,6 @@ document.addEventListener("keyup", (e) => { if (e.key === " " && songKey(e)) e.p
 
 /* ---------- making a sheet ---------- */
 
-// On phones and narrow windows there is no sidebar, so the link box moves to the + (Spotify) page.
-{
-  const place = () => (narrow.matches ? $("sp-sub") : document.querySelector(".side .nav")).after($("go"));
-  narrow.addEventListener("change", place);
-  place();
-}
-
 let job = null; // {title, by, step, steps, name, id (once the server has it), cancelling}
 export const isBusy = () => !!job;
 
@@ -1384,9 +1331,8 @@ function setBusy(on) {
 function drawJob() {
   if (!job) return;
   $("job-title").textContent = job.title;
-  const disc = $("job-art");
-  disc.style.backgroundImage = job.art ? `url("${job.art}")` : ""; // or the last song's cover stays
-  disc.classList.toggle("has-art", !!job.art);
+  $("job-art").hidden = !job.art;
+  if (job.art) $("job-art").style.backgroundImage = `url("${job.art}")`;
   $("job-by").textContent = job.by;
   $("job-steps").replaceChildren(...Array.from({length: job.steps}, (_, i) =>
     el("li", i < job.step ? "done" : i === job.step ? "now" : "")));
@@ -1434,10 +1380,11 @@ async function work(label, getId) {
     await follow(id);
   } finally {
     store.set("strum_job", "null");
+    const back = job && !job.id ? "#/add" : "#/"; // never started, such as a bad link: back to where the link goes
     job = null;
     setBusy(false);
     drawLibrary();
-    if (location.hash === "#/job") { keepError = true; location.hash = "#/"; }
+    if (location.hash === "#/job") { keepError = true; location.hash = back; }
   }
 }
 
@@ -1516,6 +1463,8 @@ $("login").addEventListener("submit", async (e) => {
   queueSince = Date.now();
   loadQueue();
 });
+
+setSongsView(store.get("strum_songs_layout") ?? "grid");
 
 let lastHash = location.hash;
 window.addEventListener("hashchange", () => {

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-One person: the owner, an intermediate guitarist. They know the common open chords and need diagrams for barre and unusual shapes. They use it on a MacBook at arm's length on a desk or stand, with the guitar in their hands.
+One person: the owner, an intermediate guitarist. They know the common open chords and need diagrams for barre and unusual shapes. While playing they mostly read it from a phone on a stand or desk, and sometimes from a MacBook at arm's length, with the guitar in their hands.
 
 ## Product Purpose
 
@@ -27,20 +27,19 @@ Chords are detected from the recording, not scraped from chord sites. The sheet 
 
 ## Capabilities and Constraints
 
-- Exists today: Spotify login (PKCE in the browser) with three lists; paste a YouTube link; five-step job with progress; sheet with chords over words and chord-only rows for intro and solos; playback with the current line and chord highlighted and auto-scroll; click a line to jump; transpose (−6 to +6) and capo (0 to 7) with an "Auto" capo button; capo and transpose remembered per song in the browser; one diagram per distinct chord following capo and transpose; tempo and a suggested strum pattern; download as .txt and .html; the source video link.
+- Exists today: Spotify login (PKCE in the browser) with three lists; paste a YouTube link; five-step job with progress; sheet with chords over words and chord-only rows for intro and solos; playback with the current line and chord highlighted and auto-scroll; click a line to jump; transpose (−6 to +6) and capo (0 to 7) with an "Easiest capo" button; capo and transpose remembered per song in the browser; one diagram per distinct chord following capo and transpose; tempo and a suggested strum pattern; download as .txt and .html; the source video link.
 - Lyrics may be English or Chinese (one character per word, chord boxes above characters).
 - One job at a time; a second request while one runs gets a "busy" message. A running job can be cancelled from its progress page.
 - A finished song has two exits in its More menu, on the Mac only: "Make again" (re-runs the models on the same video and replaces the sheet, chord edits included) and "Delete song" (moves it to `data/trash/`, recoverable, and out of every playlist). The hosted copy cannot make, re-make or delete songs.
-- Wanted and in scope for the redesign: a library view of songs already made; looping a section to practise it.
-- Local only for now: FastAPI on 127.0.0.1:8000, plain ES-module JavaScript, no build step. Hosting on Vercel is planned later (page and saved sheets on Vercel, processing stays on the Mac), so the page should stay static files.
+- Also: a library of songs already made (grid or list), playlists, a tuner, chord editing, looping lines to practise, and a big chord panel showing the chord now and the next one.
+- FastAPI on 127.0.0.1:8000, plain ES-module JavaScript, no build step. A passcode-protected copy runs on Vercel (page and saved sheets there, processing stays on the Mac), so the page stays static files.
 - Chord fingerings come from the vendored chords-db dataset (static/guitar.json, MIT).
 
 ## Brand Commitments
 
-- Feel (owner's words): "a soft, guitar vibe, similar to Strum". Strum is an existing chord app the owner admires (owner shared its App Store screenshots, 2026-11-13).
-- After seeing previews, the owner pinned: the Spruce Top & Rosette colours (honey spruce, rosewood, abalone teal, cream), with Strum's lightness: small refined type, lots of room, slim borders, small rounded chord pills, a floating play bar. The first previews felt "clunky, big, out of space". Strum's logo, name styling and assets are not copied.
+- Look: "Paint chips", chosen by the owner on 2026-12-22 from rendered options, replacing the cream and teal look they found ugly, dated and homemade. Every song has its own paint colour. DESIGN.md has the system.
 - Working name in the page title: "Strum". Undecided whether that stays.
-- Owner said a polished result would still feel wrong if it is too techy (dark dashboard, neon, production-software look), too busy (panels and controls competing with the sheet), or too plain (generic web app with no guitar feel).
+- Owner said a polished result would still feel wrong if it is too techy (dark dashboard, neon, production-software look) or too busy (panels and controls competing with the sheet). Plain is fine.
 
 ## Evidence on Hand
 

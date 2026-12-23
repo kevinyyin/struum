@@ -98,7 +98,7 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 // Numbers and the escaped name only. Frets are relative to baseFret; 0 open, -1 muted.
 export function diagramSvg(position, name = "") {
   const x = (i) => 15 + i * 8, y = (f) => 22 + f * 12;
-  const p = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 90" width="70" height="90" role="img"><title>${esc(name)}</title>`,
+  const p = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 3 70 72" width="70" height="72" role="img"><title>${esc(name)}</title>`,
     `<g stroke="#000" stroke-width="1.3" fill="none">`];
   for (let i = 0; i < 6; i++) p.push(`<line x1="${x(i)}" y1="${y(0)}" x2="${x(i)}" y2="${y(4)}"/>`);
   for (let f = 0; f <= 4; f++) p.push(`<line x1="${x(0)}" y1="${y(f)}" x2="${x(5)}" y2="${y(f)}"${f === 0 && position.baseFret === 1 ? ' stroke-width="4.5"' : ""}/>`);
