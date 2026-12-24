@@ -1,5 +1,5 @@
 // The star view: a full-window page over the open song. app.js tells it the song, the chord and the time; stars.js draws the sky.
-import {font, wordLimit, songLines, cutScenes, room, placeScene, textWords, onScreen, drawScene} from "./stars.js";
+import {ahead, font, wordLimit, songLines, cutScenes, room, placeScene, textWords, onScreen, drawScene} from "./stars.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,13 +51,14 @@ export function starView({audio, store, shape, seek, toggle, close}) {
 
   function draw(t) {
     if (!box.open || !song) return;
+    const lit = ahead(t, loop, still);
     g.clearRect(0, 0, layout.W, layout.H);
     scenes.forEach((s, n) => {
-      if (!onScreen(s, t)) return;
+      if (!onScreen(s, lit)) return;
       if (!s.placed) { placeScene(s, n, layout, measure); s.placed = true; }
-      drawScene(g, s, n, t, still);
+      drawScene(g, s, n, lit, still);
     });
-    drawText(t);
+    drawText(lit);
     const end = audio.duration || song.duration || 1, m = Math.floor(t / 60);
     range.max = end;
     range.value = t;

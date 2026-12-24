@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import {test} from "node:test";
-import {wordLimit, songLines, cutScenes, room, placeScene, textRows, textWords} from "../static/stars.js";
+import {ahead, wordLimit, songLines, cutScenes, room, placeScene, textRows, textWords} from "../static/stars.js";
 
 const SIZES = [[1280, 800], [375, 812], [812, 375]];
 const name = (c) => c.name;
@@ -98,4 +98,11 @@ test("a chord hangs over the words after it, and only pushes the next one where 
   const push = textWords(text, 24, measure).map((w) => w.push);
   assert.ok(push[1] > 0);
   assert.deepEqual([push[0], push[2], push[3]], [0, 0, 0]);
+});
+
+test("stars run a little ahead of the song, so a word is lit when it is heard", () => {
+  assert.equal(ahead(10), 10.15);
+  assert.equal(ahead(10, null, true), 10); // nothing fades in with reduced motion
+  assert.ok(ahead(19.95, {end: 20}) < 20); // in a loop, the word after it must not flash up
+  assert.equal(ahead(21, {end: 20}), 21.15);
 });

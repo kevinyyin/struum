@@ -351,7 +351,7 @@ Opened with the star button or V, over the whole window. Closed with the close b
 - **Play:** the chord now at the top centre (88 to 128px), the next one above it (28 to 36px), and the sung line with its chords at the foot (24 to 30px). Tap the chord for its diagram.
 - **Watch:** only stars and words.
 - **Controls** fade after 2.5 seconds while the song plays. Moving the mouse, a tap or a key brings them back. One with keyboard focus does not fade.
-- **Everything follows from the time in the song**, so seeking and looping always show the right picture.
+- **Everything follows from the time in the song**, so seeking and looping always show the right picture. Stars and the lyric line run 0.15 seconds ahead of it, the time a star takes to light, so a word is lit when you hear it.
 - **Reduced motion:** no streaks, rings, swelling or drifting.
 
 ### Dock

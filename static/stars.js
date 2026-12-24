@@ -176,6 +176,13 @@ function sparkle(g, x, y, r) {
   g.fill();
 }
 
+// The time to draw for a time in the song. A star takes a moment to light up, so it starts early: lit when its word is heard, not after.
+// loop: {end} in seconds, or null. The word after a loop must not flash up at its end.
+export function ahead(t, loop = null, still = false) {
+  if (still) return t;
+  return loop && t < loop.end ? Math.min(t + .15, loop.end - .01) : t + .15;
+}
+
 export const onScreen = (scene, t) => t >= scene.start - .4 && t < scene.hide + .4;
 
 // still: no streaks, ripples, swelling or drifting (reduced motion). Words and lines simply appear.
