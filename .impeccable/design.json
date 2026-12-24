@@ -1,248 +1,68 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-23T05:34:31Z",
+  "generatedAt": "2026-12-24T12:00:00Z",
   "title": "Design System: Strum",
   "extensions": {
     "colorMeta": {
       "ink": {
         "role": "primary",
-        "displayName": "Ink",
-        "canonical": "#17202b",
-        "tonalRamp": [
-          "#070c11",
-          "#1f2731",
-          "#3d4651",
-          "#5d6773",
-          "#808a97",
-          "#a4afbc",
-          "#c7d2e0",
-          "#e8eff9"
-        ]
-      },
-      "grey": {
-        "role": "neutral",
-        "displayName": "Grey",
-        "canonical": "#5b6470",
-        "tonalRamp": [
-          "#080b11",
-          "#202730",
-          "#3e4650",
-          "#5f6772",
-          "#818a95",
-          "#a6afbb",
-          "#c9d2de",
-          "#e9eff8"
-        ]
-      },
-      "white": {
-        "role": "neutral",
         "displayName": "White",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#262626",
-          "#454545",
-          "#666666",
-          "#898989",
-          "#aeaeae",
-          "#d1d1d1",
-          "#eeeeee"
-        ]
+        "canonical": "#ffffff"
       },
-      "white-60": {
+      "soft": {
         "role": "neutral",
-        "displayName": "White 60%",
-        "canonical": "rgb(255 255 255 / .6)",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#262626",
-          "#454545",
-          "#666666",
-          "#898989",
-          "#aeaeae",
-          "#d1d1d1",
-          "#eeeeee"
-        ]
+        "displayName": "Soft",
+        "canonical": "#bcc0d8"
       },
-      "bare": {
+      "rest": {
         "role": "neutral",
-        "displayName": "Bare Grey",
-        "canonical": "#eef1f4",
-        "tonalRamp": [
-          "#0a0b0c",
-          "#252729",
-          "#434547",
-          "#646669",
-          "#87898c",
-          "#acaeb1",
-          "#cfd1d4",
-          "#edeff0"
-        ]
+        "displayName": "Rest",
+        "canonical": "#a2a6c0"
       },
-      "line": {
+      "track": {
         "role": "neutral",
-        "displayName": "Line Grey",
-        "canonical": "#e3e7ec",
-        "tonalRamp": [
-          "#0a0b0d",
-          "#24272a",
-          "#424549",
-          "#63666a",
-          "#86898d",
-          "#abaeb2",
-          "#ced1d6",
-          "#eceff2"
-        ]
+        "displayName": "Track",
+        "canonical": "#8488aa"
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#0a0b14"
+      },
+      "base": {
+        "role": "neutral",
+        "displayName": "Base",
+        "canonical": "#080914"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "rgb(255 255 255 / .08)"
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Control",
+        "canonical": "rgb(255 255 255 / .13)"
+      },
+      "menu": {
+        "role": "neutral",
+        "displayName": "Menu",
+        "canonical": "#1a1c2b"
+      },
+      "mint": {
+        "role": "semantic",
+        "displayName": "Mint",
+        "canonical": "#a5dcc0"
       },
       "red": {
-        "role": "neutral",
-        "displayName": "Error Red",
-        "canonical": "#a3261c",
-        "tonalRamp": [
-          "#210000",
-          "#4f0201",
-          "#82120b",
-          "#aa3c30",
-          "#d36153",
-          "#fd8776",
-          "#ffbfb5",
-          "#ffe9e5"
-        ]
+        "role": "semantic",
+        "displayName": "Error red",
+        "canonical": "#ffb4a8"
       },
       "red-tint": {
-        "role": "neutral",
-        "displayName": "Red Tint",
-        "canonical": "#fbdcd8",
-        "tonalRamp": [
-          "#130807",
-          "#34201e",
-          "#553f3c",
-          "#775f5d",
-          "#9c827f",
-          "#c1a7a3",
-          "#e5cac6",
-          "#fceae7"
-        ]
-      },
-      "paint-0": {
-        "role": "secondary",
-        "displayName": "Ice Blue",
-        "canonical": "#a8d4ea",
-        "tonalRamp": [
-          "#000d16",
-          "#042b3a",
-          "#264a5b",
-          "#476c7d",
-          "#6a8fa2",
-          "#8eb4c8",
-          "#b0d8ec",
-          "#dbf3ff"
-        ]
-      },
-      "paint-1": {
-        "role": "secondary",
-        "displayName": "Shell Pink",
-        "canonical": "#f7b9b4",
-        "tonalRamp": [
-          "#1a0404",
-          "#411716",
-          "#643634",
-          "#885754",
-          "#ad7a76",
-          "#d49e9a",
-          "#f9c1bc",
-          "#ffe9e6"
-        ]
-      },
-      "paint-2": {
-        "role": "secondary",
-        "displayName": "Butter Yellow",
-        "canonical": "#f8dc7a",
-        "tonalRamp": [
-          "#100a00",
-          "#302500",
-          "#534400",
-          "#7a6400",
-          "#9f872e",
-          "#c5ad57",
-          "#e9d07a",
-          "#ffeeb7"
-        ]
-      },
-      "paint-3": {
-        "role": "secondary",
-        "displayName": "Mint",
-        "canonical": "#a5dcc0",
-        "tonalRamp": [
-          "#001007",
-          "#002f1e",
-          "#214f3b",
-          "#44715b",
-          "#66957e",
-          "#8bbba2",
-          "#addec5",
-          "#d7f8e6"
-        ]
-      },
-      "paint-4": {
-        "role": "secondary",
-        "displayName": "Lilac",
-        "canonical": "#c9c2ee",
-        "tonalRamp": [
-          "#0c0819",
-          "#27213f",
-          "#463f60",
-          "#676083",
-          "#8a83a8",
-          "#aea8cf",
-          "#d1cbf3",
-          "#eeecff"
-        ]
-      },
-      "paint-5": {
-        "role": "secondary",
-        "displayName": "Peach",
-        "canonical": "#f9b288",
-        "tonalRamp": [
-          "#1a0500",
-          "#401a00",
-          "#6a340e",
-          "#8f5633",
-          "#b57955",
-          "#dc9e79",
-          "#fdc2a0",
-          "#ffeade"
-        ]
-      },
-      "paint-6": {
-        "role": "secondary",
-        "displayName": "Sky Blue",
-        "canonical": "#9fcdf5",
-        "tonalRamp": [
-          "#000c1c",
-          "#012945",
-          "#234866",
-          "#446a8a",
-          "#678eaf",
-          "#8bb3d6",
-          "#add6fb",
-          "#e1f1ff"
-        ]
-      },
-      "paint-7": {
-        "role": "secondary",
-        "displayName": "Pear Green",
-        "canonical": "#d5e08a",
-        "tonalRamp": [
-          "#0b0d00",
-          "#262a00",
-          "#444a05",
-          "#656c20",
-          "#889046",
-          "#acb56b",
-          "#cfd98d",
-          "#edf4c2"
-        ]
+        "role": "semantic",
+        "displayName": "Red tint",
+        "canonical": "#3a1512"
       }
     },
     "typographyMeta": {
@@ -305,25 +125,13 @@
       "tab-label": {
         "displayName": "Tab label",
         "purpose": "Phone tab bar labels."
+      },
+      "control-main": {
+        "displayName": "Main control",
+        "purpose": "The white button."
       }
     },
-    "shadows": [
-      {
-        "name": "menu",
-        "value": "0 12px 40px -8px rgb(23 32 43 / .45)",
-        "purpose": "More and playlist menus."
-      },
-      {
-        "name": "popover",
-        "value": "0 12px 32px -10px rgb(23 32 43 / .4)",
-        "purpose": "Chord diagram popover."
-      },
-      {
-        "name": "error",
-        "value": "0 10px 28px -8px rgb(23 32 43 / .35)",
-        "purpose": "Error message."
-      }
-    ],
+    "shadows": [],
     "motion": [
       {
         "name": "ease",
@@ -346,14 +154,14 @@
         "purpose": "Sheet line colour and loop band; cover hover."
       },
       {
-        "name": "paint",
-        "value": ".35s",
-        "purpose": "Page, dock and panel paint."
-      },
-      {
         "name": "step",
         "value": ".4s",
         "purpose": "Song step fill."
+      },
+      {
+        "name": "star-controls",
+        "value": ".6s",
+        "purpose": "Star view controls leaving and coming back."
       },
       {
         "name": "breathe",
@@ -391,36 +199,28 @@
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Main Button",
       "kind": "button",
-      "refersTo": "button-ink",
-      "description": "The main action on a page or panel.",
+      "refersTo": "button-main",
+      "description": "The main action on a page. One a page.",
       "html": "<button class=\"ds-ink\">Keep playing</button>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-ink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:22px;font:700 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);cursor:pointer;transition:background-color .2s var(--ease);background:var(--ink);color:#fff;}.ds-ink:hover{background:color-mix(in srgb,var(--ink) 84%,#fff);}.ds-ink:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-ink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:22px;cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease);padding:0 18px;font:600 16px/1.4 Figtree,system-ui,sans-serif;background:var(--ink);color:var(--night);}.ds-ink:hover{background:var(--soft);}.ds-ink:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
     },
     {
-      "name": "Button on Paint",
+      "name": "Text Button",
       "kind": "button",
-      "refersTo": "button-on-paint",
-      "description": "Every other control on a painted area.",
-      "html": "<div class=\"ds-paint\"><button class=\"ds-soft\">Easiest capo</button></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-paint{background:var(--p);padding:24px;border-radius:28px;}.ds-soft{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:22px;font:700 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);cursor:pointer;transition:background-color .2s var(--ease);background:var(--white-60);}.ds-soft:hover{background:#fff;}.ds-soft:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
-    },
-    {
-      "name": "Button on White",
-      "kind": "button",
-      "refersTo": "button-on-white",
-      "description": "Secondary actions on white pages.",
-      "html": "<button class=\"ds-bare\">Add</button>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-bare{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:22px;font:700 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);cursor:pointer;transition:background-color .2s var(--ease);background:var(--bare);}.ds-bare:hover{background:color-mix(in srgb,var(--ink) 14%,var(--bare));}.ds-bare:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+      "refersTo": "button-text",
+      "description": "Every other action: plain text.",
+      "html": "<button class=\"ds-text\">Easiest capo</button>",
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-text{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:22px;cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease);padding:0 12px;font:500 16px/1.4 Figtree,system-ui,sans-serif;background:none;color:var(--soft);}.ds-text:hover{color:var(--ink);}.ds-text:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
     },
     {
       "name": "Icon Button",
       "kind": "button",
       "refersTo": "icon-button",
-      "description": "Bare circle; ink when on.",
+      "description": "Bare circle; white when on.",
       "html": "<button class=\"ds-ico\" aria-label=\"Loop\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19l-3-3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button class=\"ds-ico\" aria-label=\"Loop\" aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19l-3-3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-ico{width:44px;height:44px;border:0;border-radius:50%;display:inline-grid;place-items:center;background:none;color:var(--ink);cursor:pointer;transition:background-color .2s var(--ease);}.ds-ico:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);}.ds-ico[aria-pressed=\"true\"]{background:var(--ink);color:#fff;}.ds-ico:disabled{opacity:.3;}.ds-ico:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-ico{width:44px;height:44px;border:0;border-radius:50%;display:inline-grid;place-items:center;background:none;color:var(--ink);cursor:pointer;transition:background-color .2s var(--ease);}.ds-ico:hover{background:var(--control);}.ds-ico[aria-pressed=\"true\"]{background:var(--ink);color:var(--night);}.ds-ico:disabled{opacity:.3;}.ds-ico:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
     },
     {
       "name": "Field",
@@ -428,39 +228,39 @@
       "refersTo": "field",
       "description": "Search, links and names, with the submit button inside.",
       "html": "<div class=\"ds-field\"><input class=\"ds-in\" aria-label=\"YouTube link\" placeholder=\"Paste a YouTube link\"><button class=\"ds-go\">Make sheet</button></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-field{display:flex;align-items:center;height:50px;border-radius:25px;background:var(--bare);padding:0 3px 0 18px;max-width:420px;}.ds-field:focus-within{outline:3px solid var(--ink);}.ds-in{flex:1;width:0;height:100%;border:0;background:none;outline:none;font:inherit;color:inherit;}.ds-in::placeholder{color:var(--grey);opacity:1;}.ds-go{height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--ink);color:#fff;font:inherit;font-weight:700;cursor:pointer;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-field{display:flex;align-items:center;height:50px;border-radius:25px;background:var(--raised);padding:0 3px 0 18px;max-width:420px;}.ds-field:focus-within{outline:3px solid var(--ink);}.ds-in{flex:1;width:0;height:100%;border:0;background:none;outline:none;font:inherit;color:inherit;}.ds-in::placeholder{color:var(--soft);opacity:1;}.ds-go{height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--ink);color:var(--night);font:600 16px/1.4 Figtree,system-ui,sans-serif;cursor:pointer;}.ds-go:hover{background:var(--soft);}"
     },
     {
       "name": "Tabs",
       "kind": "nav",
       "refersTo": "tab-selected",
-      "description": "Pill tabs; the selected one is ink.",
+      "description": "Plain text; the selected one is white.",
       "html": "<div role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\">Chords</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Strumming</button></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-tab{height:44px;padding:0 16px;border:0;border-radius:22px;background:none;font:inherit;font-weight:700;color:var(--grey);cursor:pointer;}.ds-tab:hover{color:var(--ink);}.ds-tab[aria-selected=\"true\"]{background:var(--ink);color:#fff;}.ds-tab:focus-visible{outline:3px solid var(--ink);outline-offset:-5px;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-tab{height:44px;padding:0 12px;border:0;border-radius:22px;background:none;font:500 16px/1.4 Figtree,system-ui,sans-serif;color:var(--rest);cursor:pointer;}.ds-tab:hover,.ds-tab[aria-selected=\"true\"]{color:var(--ink);}.ds-tab:focus-visible{outline:3px solid var(--ink);outline-offset:-5px;}"
     },
     {
-      "name": "Song Swatches",
+      "name": "Playlist Strip",
       "kind": "card",
-      "refersTo": "swatch",
-      "description": "A cover on its song's paint, and an unpainted one for a song not made yet.",
-      "html": "<div class=\"ds-row\"><span class=\"ds-sw\"><i class=\"ds-cover\"></i></span><span class=\"ds-sw ds-mint\"><i class=\"ds-cover\"></i></span><span class=\"ds-sw ds-none\"></span></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-row{display:flex;gap:14px;}.ds-sw{width:150px;aspect-ratio:1.16;border-radius:16px;background:var(--p);display:grid;place-items:center;}.ds-mint{--p:var(--paint-3);}.ds-none{--p:var(--bare);}.ds-cover{width:62%;aspect-ratio:1;border-radius:8px;background:#fff;transition:scale .3s var(--ease);}.ds-sw:hover .ds-cover{scale:1.06;}"
+      "refersTo": "cover",
+      "description": "A playlist: slices of its first covers.",
+      "html": "<div class=\"ds-strip\"><i></i><i></i><i></i><i></i><i></i><i></i></div>",
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-strip{display:flex;gap:2px;width:150px;aspect-ratio:1;border-radius:10px;overflow:hidden;}.ds-strip i{flex:1;background:var(--control);}"
     },
     {
       "name": "Chord Panel",
       "kind": "custom",
       "refersTo": "chord-now",
-      "description": "The chord now, large, with the next one in soft ink.",
+      "description": "The chord now, large, with the next one in soft.",
       "html": "<div class=\"ds-deck\"><b class=\"ds-now\">C<small>maj7</small></b><div class=\"ds-next\">Next<b>F<small>m</small></b></div></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-deck{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:116px;background:var(--p);border-radius:0 0 28px 28px;padding:16px 22px;}.ds-now{font-size:84px;font-weight:850;letter-spacing:-.04em;line-height:1;white-space:nowrap;}.ds-deck small{font-size:.45em;letter-spacing:-.02em;}.ds-next{text-align:right;color:var(--soft);font-weight:600;font-size:15px;line-height:1.2;}.ds-next b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-deck{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:116px;}.ds-now{font-size:84px;font-weight:500;letter-spacing:-.04em;line-height:1;white-space:nowrap;}.ds-deck small{font-size:.45em;letter-spacing:-.02em;}.ds-next{text-align:right;color:var(--soft);font-size:15px;line-height:1.2;}.ds-next b{display:block;font-size:30px;font-weight:500;line-height:1.1;}.ds-next small{font-size:.65em;}"
     },
     {
       "name": "Sheet Lines",
       "kind": "custom",
       "refersTo": "chord-sounding",
-      "description": "A resting line, then the current line with the sounding chord in ink.",
+      "description": "A resting line, then the current line with the sounding chord in a white pill.",
       "html": "<div class=\"ds-sheet\"><p class=\"ds-line\"><span class=\"ds-ch\">D</span><br>There now, steady love</p><p class=\"ds-line ds-cur\"><span class=\"ds-ch ds-on\">A</span><br>Will you, won't you</p></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-sheet{background:var(--tint);padding:14px 22px;}.ds-line{margin:0;padding:7px 0 9px;font-size:19px;line-height:1.25;font-weight:600;color:color-mix(in srgb,var(--ink) 72%,var(--p));transition:color .3s var(--ease);}.ds-cur{color:var(--ink);-webkit-text-stroke:.035em currentColor;}.ds-ch{display:inline-block;font-size:15px;line-height:1;font-weight:800;padding:.3em .45em;margin:0 0 4px -.45em;border-radius:.45em;-webkit-text-stroke:0;}.ds-on{margin-left:0;background:var(--ink);color:#fff;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-line{margin:0;padding:7px 0 9px;font-size:19px;line-height:1.25;font-weight:500;color:var(--rest);transition:color .3s var(--ease);}.ds-cur{color:var(--ink);}.ds-ch{display:inline-block;font-size:15px;line-height:1;font-weight:600;padding:.3em .45em;margin:0 0 4px -.45em;border-radius:.45em;}.ds-on{background:var(--ink);color:var(--night);}"
     },
     {
       "name": "Dock",
@@ -468,40 +268,45 @@
       "refersTo": "play-button",
       "description": "Capo, play and loop, always in reach.",
       "html": "<div class=\"ds-dock\"><div class=\"ds-step\"><button class=\"ds-sb\" aria-label=\"Capo down\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M6 12h12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><span class=\"ds-cap\">Capo<b>2</b></span><button class=\"ds-sb\" aria-label=\"Capo up\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M6 12h12M12 6v12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div><button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z\" fill=\"currentColor\"/></svg></button><button class=\"ds-lp\" aria-label=\"Loop\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\"><path d=\"M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19l-3-3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div>",
-      "css": ":host{--ink:#17202b;--grey:#5b6470;--white:#ffffff;--white-60:rgb(255 255 255 / .6);--bare:#eef1f4;--line:#e3e7ec;--red:#a3261c;--red-tint:#fbdcd8;--paint-0:#a8d4ea;--paint-1:#f7b9b4;--paint-2:#f8dc7a;--paint-3:#a5dcc0;--paint-4:#c9c2ee;--paint-5:#f9b288;--paint-6:#9fcdf5;--paint-7:#d5e08a;--p:var(--paint-2);--soft:color-mix(in srgb,var(--ink) 76%,var(--p));--tint:color-mix(in srgb,var(--p) 42%,#fff);--ease:cubic-bezier(.16,1,.3,1);font:500 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-dock{display:flex;align-items:center;justify-content:space-between;background:var(--tint);padding:10px 20px 16px;}.ds-step{display:inline-flex;align-items:center;height:44px;border-radius:22px;background:var(--white-60);}.ds-sb,.ds-lp{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;}.ds-sb svg{width:18px;height:18px;}.ds-sb:hover,.ds-lp:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);}.ds-cap{display:grid;justify-items:center;min-width:32px;font-size:12px;line-height:1.1;font-weight:600;}.ds-cap b{font-size:18px;font-weight:850;font-variant-numeric:tabular-nums;}.ds-play{width:64px;height:64px;border:0;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer;transition:scale .2s var(--ease);}.ds-play:active{scale:.94;}.ds-sb:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}.ds-lp:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}.ds-play:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+      "css": ":host{--ink:#fff;--soft:#bcc0d8;--rest:#a2a6c0;--track:#8488aa;--night:#0a0b14;--base:#080914;--raised:rgb(255 255 255 / .08);--control:rgb(255 255 255 / .13);--ease:cubic-bezier(.16,1,.3,1);display:block;padding:20px;background:var(--base);font:400 16px/1.4 Figtree,'PingFang SC',system-ui,sans-serif;color:var(--ink);}.ds-dock{display:flex;align-items:center;justify-content:space-between;}.ds-step{display:inline-flex;align-items:center;height:44px;color:var(--soft);}.ds-sb,.ds-lp{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;}.ds-sb svg{width:18px;height:18px;}.ds-sb:hover,.ds-lp:hover{background:var(--control);}.ds-cap{display:grid;justify-items:center;font-size:12px;line-height:1.1;min-width:32px;}.ds-cap b{font-size:18px;font-weight:600;color:var(--ink);}.ds-play{width:64px;height:64px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--night);cursor:pointer;transition:scale .2s var(--ease);}.ds-play:active{scale:.94;}"
     }
   ],
   "narrative": {
-    "northStar": "Paint Chips",
-    "overview": "**Creative North Star: \"Paint Chips\"**\n\nEvery song is painted its own colour. The colours are eight flat pastels in the style of 1960s guitar finishes, on white, with one blue-black ink and one typeface, Figtree. A cover sits on a swatch of its song's paint. A playlist is a strip of its songs' paints. Open a song and the whole page takes its paint, with the chord you play now set very large in a painted panel.\n\nThe page is read from a phone on a stand, or a MacBook at arm's length, with both hands on the guitar. So the current chord, the next chord and the current line are the strongest things on the song page. Hierarchy comes from size, weight and ink.\n\nThe owner's limits: no techy look, no busy look, no dark screen. Plain is fine.",
+    "northStar": "One Quiet Sky",
+    "overview": "**Creative North Star: \"One Quiet Sky\"**\n\nWhite text over one dark sky. The sky is a still picture behind every page, and you pick it from five themes. Album covers are the only strong colour. There are no panels, no paint and no boxes around things that do not need one. When you press the star button, the same sky fills with stars: each sung word lights one, and a thin line joins it to the word before.\n\nThe page is read from a phone on a stand, or a MacBook at arm's length, with both hands on the guitar. So the current chord, the next chord and the current line are the strongest things on the song page. Hierarchy comes from size and from three steps of brightness.\n\nThe owner replaced \"Paint Chips\" (eight pastel paints on white) with this on 2026-12-24: the many colours were distracting. Flat black was tried and found bland, so the page always has a sky.",
     "keyCharacteristics": [
-      "White pages, flat pastel paint, one ink.",
-      "One paint per song, the same on every page.",
-      "Ink is the only strong colour. It marks the main action, the thing that is on, and the chord sounding now.",
-      "One typeface in heavy weights.",
-      "Round controls, at least 44px tall, with a few exceptions listed under Layout.",
-      "No gradients. Shadows only on things that open over the page."
+      "One dark look. A theme changes the sky and nothing else.",
+      "White, soft and rest: three steps of brightness carry the hierarchy.",
+      "One white button a page. Other actions are plain text.",
+      "One typeface in three light weights.",
+      "Controls at least 44px tall, with a few exceptions listed under Layout.",
+      "No shadows. No glow or gradient outside the sky."
     ],
     "rules": [
       {
-        "name": "The Song Paint Rule",
-        "body": "The paint comes from the song's id. `mixPaints()` goes through the library from oldest to newest and moves a song on to the next paint when one of the two songs before it has the same one. So a new song never repaints an older one. Deleting a song or making it again can, because the order changes. Take a song's paint from `paintOf(id)`, never from its place in a list.",
+        "name": "The Sky Only Rule",
+        "body": "A theme changes the background and the browser bar's colour. Text, buttons and layout are the same in all of them, so there is one look to keep working.",
         "section": "colors"
       },
       {
-        "name": "The Bare Rule",
-        "body": "A swatch with no paint means the song is not made yet.",
+        "name": "The Still Sky Rule",
+        "body": "The sky never moves. In the star view the word stars are the only thing that should catch the eye.",
         "section": "colors"
       },
       {
-        "name": "The One Ink Rule",
-        "body": "Ink is the only strong colour. Paint carries identity and state, and ink carries action.",
+        "name": "The One Picture Rule",
+        "body": "What stays put while the page scrolls under it (the song panel, the dock, the phone tab bar) shows its own part of the same picture, lined up with `--sky-size`, so there is no edge to see. Do not use `background-attachment: fixed`: iPhones ignore it.",
         "section": "colors"
       },
       {
         "name": "The Contrast Rule",
-        "body": "Text is at least 4.5:1. The lowest values across the eight paints: ink on paint 9.2, soft ink on paint 5.3, resting text on the tint 6.7, resting text on a looped line 4.8. Grey is 6.0 on white and 5.3 on bare grey. The one exception is the idle tuner text, 4.2 at 84px. Check a new paint against all of these before adding it.",
+        "body": "Text is at least 4.5:1 and the timeline at least 3:1, on the brightest spot of every theme (specks left out). The lowest values: white 10.8, soft 6.0, soft on raised 4.8, rest 4.5, track 3.1. Rest is too quiet on raised, so a looped line uses soft. Check a new theme against all of these, at phone and Mac sizes, before adding it.",
         "section": "colors"
+      },
+      {
+        "name": "The Three Weights Rule",
+        "body": "400 for running text and second lines, 500 for names, lyrics, buttons and big chords, 600 for titles, chord names on the sheet and the main button. Nothing heavier.",
+        "section": "typography"
       },
       {
         "name": "The Root First Rule",
@@ -510,7 +315,7 @@
       },
       {
         "name": "The Still Words Rule",
-        "body": "Every sheet line has the same weight. The current line goes to full ink and gets a .035em text stroke. That makes it look bolder without moving a word.",
+        "body": "Every sheet line has the same weight. The current line turns white and nothing else about it changes, so no word moves.",
         "section": "typography"
       },
       {
@@ -520,7 +325,7 @@
       },
       {
         "name": "The Glance Rule",
-        "body": "The chord now, the next chord and the current line are readable without looking for them. The sounding chord is ink on the sheet as well as large in the panel. While the song plays, the sheet scrolls the current line to the middle of the clear space. After you scroll by hand it waits 4 seconds before it follows again.",
+        "body": "The chord now, the next chord and the current line are readable without looking for them. The sounding chord is a white pill on the sheet as well as large in the panel. While the song plays, the sheet scrolls the current line to the middle of the clear space. After you scroll by hand it waits 4 seconds before it follows again.",
         "section": "layout"
       },
       {
@@ -532,31 +337,26 @@
         "name": "The Hanging Line Rule",
         "body": "A lyric line that wraps continues 1em in from the left, so it does not read as a new line.",
         "section": "layout"
-      },
-      {
-        "name": "The Over The Page Rule",
-        "body": "Only a menu, the chord popover and the error message have a shadow.",
-        "section": "elevation"
       }
     ],
     "dos": [
-      "Do set `--p` and mix tints from it with `color-mix`, so any page works in all eight paints.",
-      "Do use the same paint for a song on every page, from `paintOf(id)`.",
-      "Do use ink for the main action and white 60% for the other controls on paint.",
-      "Do keep text at 4.5:1 or more on all eight paints and their tints.",
+      "Do use white, soft and rest for the order of importance.",
+      "Do keep one white button a page, and plain text for the rest.",
+      "Do let covers be the only strong colour.",
+      "Do keep text at 4.5:1 or more on the brightest spot of every theme.",
       "Do keep buttons and fields at least 44px tall, and add the safe-area insets to anything at a screen edge.",
       "Do keep the capo in the dock and keep every keyboard shortcut working.",
-      "Do light up the current line with ink and text stroke, so no word moves.",
+      "Do light up the current line with colour alone, so no word moves.",
       "Do respect reduced motion."
     ],
     "donts": [
-      "Don't make a dark screen or a techy look.",
+      "Don't use a flat black page or a neon, dashboard look.",
       "Don't add panels or controls around the sheet. Extra actions go in the More menu.",
-      "Don't add a second strong colour or colour text with a paint.",
-      "Don't put grey text on paint. Use soft ink.",
-      "Don't put a shadow on anything that is part of the page.",
-      "Don't paint the swatch of a song that is not made yet.",
-      "Don't use gradients."
+      "Don't let a theme change anything but the sky.",
+      "Don't move the sky.",
+      "Don't use rest on a raised area. Use soft.",
+      "Don't use a weight above 600.",
+      "Don't add a shadow, a glow or a gradient outside the sky."
     ]
   }
 }

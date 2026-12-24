@@ -5,6 +5,8 @@ primary_target: "static/index.html"
 related_targets: ["static/style.css","static/app.js","static/spotify.js"]
 ---
 
+> Superseded on 2026-12-24. The owner replaced "Paint chips" with one dark look and five themes, so the "no dark screen" limit and the direction contract below no longer hold. DESIGN.md and docs/superpowers/specs/2026-12-24-black-look-and-star-view-design.md are current.
+
 ## Scope and mode
 
 Every page of Strum (songs, playlists, add a song, tuner, song in progress, passcode, song sheet). Mode: operate. Code-led, from the owner's pick "Paint chips" (sketch: .impeccable/mocks/decision/model-pick.html).
