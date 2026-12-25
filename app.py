@@ -112,7 +112,9 @@ def serve_queue_once() -> str:
             pulled = node_script("edit.mjs", "pull", item["video_id"], timeout=60)
             if pulled.returncode == 0 and (pipeline.DATA / item["video_id"]).is_dir():
                 save_sheet(json.loads(pulled.stdout))
-                node_script("sync.mjs", "--sheet", item["video_id"])
+                synced = node_script("sync.mjs", "--sheet", item["video_id"])
+                if synced.returncode != 0:  # the website already has the edit; only its .txt/.html stay old
+                    log.warning("edit sync: %s", synced.stderr.strip()[-300:])
                 node_script("queue.mjs", "finish", item["id"], "done", item["video_id"])
             else:
                 node_script("queue.mjs", "finish", item["id"], "failed", "Could not fetch the edited sheet.")
@@ -120,7 +122,11 @@ def serve_queue_once() -> str:
         log.info("making %s - %s for the website", item["artist"], item["title"])
         sheet, error = make({k: item[k] for k in ("artist", "title", "duration", "art") if item.get(k)}, lambda i, name: None)
         if sheet:
-            node_script("sync.mjs", sheet["video_id"], timeout=900)  # uploaded before the website hears "done"
+            synced = node_script("sync.mjs", sheet["video_id"], timeout=900)  # uploaded before the website hears "done"
+            if synced.returncode != 0:
+                log.warning("queue sync: %s", synced.stderr.strip()[-300:])
+                error = "It's on your Mac, but it could not be uploaded."
+        if sheet and not error:
             node_script("queue.mjs", "finish", item["id"], "done", sheet["video_id"])
         else:
             node_script("queue.mjs", "finish", item["id"], "failed", error)

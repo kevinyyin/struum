@@ -23,11 +23,11 @@ def test_clean_chords_snaps_merges_and_drops_short():
     segs = [
         {"start_time": 0.03, "end_time": 1.98, "chord": "C:maj"},
         {"start_time": 1.98, "end_time": 2.45, "chord": "D:min"},   # one beat: junk
-        {"start_time": 2.45, "end_time": 3.02, "chord": "C:maj"},   # same as before junk
-        {"start_time": 3.02, "end_time": 4.0, "chord": "G:maj"},
+        {"start_time": 2.45, "end_time": 3.52, "chord": "C:maj"},   # same as before junk: one C
+        {"start_time": 3.52, "end_time": 4.5, "chord": "G:maj"},
     ]
     assert sheet.clean_chords(segs, beats) == [
-        {"time": 0.0, "name": "C"}, {"time": 3.0, "name": "G"}]
+        {"time": 0.0, "name": "C"}, {"time": 3.5, "name": "G"}]
 
 def test_clean_chords_no_beats_keeps_raw_times():
     segs = [{"start_time": 0.2, "end_time": 5.0, "chord": "E:min"}]
@@ -52,7 +52,7 @@ def test_guitar_name_outside_tables_does_not_raise():
     assert sheet.guitar_name("E#:maj/3") == "E#"
 
 def test_clean_chords_keeps_two_beat_chords():
-    beats = [0.1 * i for i in range(9)]
+    beats = [0.35 * i for i in range(9)]  # float jitter: compare beats, not seconds
     segs = [{"start_time": beats[i], "end_time": beats[i + 2], "chord": c}
             for i, c in [(0, "C:maj"), (2, "G:maj"), (4, "A:min")]]
     assert [c["name"] for c in sheet.clean_chords(segs, beats)] == ["C", "G", "Am"]
@@ -121,7 +121,7 @@ def test_render_html_escapes_and_stacks():
     rows = sheet.build_rows([line], [{"time": 0.0, "name": "C"}], 1.0)
     html = sheet.render_html(_sheet(rows))
     assert "&lt;b&gt;" in html and "<b>" not in html
-    assert 'class="chord"' in html and "T" in html and "https://youtu.be/x" in html
+    assert 'class="chord"' in html and "<h1>T</h1>" in html and "https://youtu.be/x" in html
     assert '<html lang="en">' in html and '<p class="strum">' in html
 
 def test_render_html_joins_wide_characters_only():
@@ -163,7 +163,7 @@ def test_lone_gap_chord_that_the_next_line_repeats_gets_no_row_of_its_own():
     assert [r["type"] for r in rows] == ["lyrics", "lyrics"]  # the G before line two is not its own row
     assert rows[1]["words"][0]["chords"][0]["name"] == "G"
     # two chords in the gap are a real passage: kept
-    rows = sheet.build_rows(lines, [{"time": 0.0, "name": "C"}, {"time": 3.0, "name": "Am"}, {"time": 4.0, "name": "G"}], 9.0)
+    rows = sheet.build_rows(lines, [{"time": 0.0, "name": "C"}, {"time": 3.0, "name": "G"}, {"time": 3.5, "name": "Am"}, {"time": 4.0, "name": "G"}], 9.0)
     assert [r["type"] for r in rows] == ["lyrics", "instrumental", "lyrics"]
     # a lone gap chord the next line does not start on is kept
     rows = sheet.build_rows([line(0.0, 2.0, "one"), line(5.0, 7.0, "three", "four")],

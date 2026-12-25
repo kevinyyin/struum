@@ -22,6 +22,7 @@ test("every theme draws one clean picture, the same each time", () => {
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     assert.match(svg, new RegExp(`viewBox="0 0 ${w} ${h}"`));
   }
+  assert.equal(new Set(Object.keys(THEMES).map((id) => scene(id, 375, 780))).size, 5); // five different pictures
 });
 
 test("a preview is one CSS picture", () => {
@@ -30,6 +31,7 @@ test("a preview is one CSS picture", () => {
 
 test("each song has a constellation of its own", () => {
   assert.equal(constellation("4lqYdS-Ell8", 335, 140), constellation("4lqYdS-Ell8", 335, 140));
+  assert.match(constellation("4lqYdS-Ell8", 335, 140), /^url\("data:image\/svg\+xml,[^"]+"\)$/);
   assert.notEqual(constellation("4lqYdS-Ell8", 335, 140), constellation("8JW6qzPCkE8", 335, 140));
   assert.doesNotMatch(constellation("", 335, 140), /NaN|undefined/);
 });

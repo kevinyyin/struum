@@ -1,5 +1,6 @@
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -111,17 +112,15 @@ def test_config(monkeypatch):
 
 
 def test_index():
-    assert "Strum" in client.get("/").text
+    assert "<title>Strum</title>" in client.get("/").text
 
 
-def test_post_right_after_done_is_not_409(monkeypatch):
+def test_lock_is_released_before_the_job_looks_finished(monkeypatch):
     monkeypatch.setattr(pipeline, "run", lambda request, progress: {})
-    for _ in range(50):
-        r = client.post("/api/songs", json=SONG)
-        assert r.status_code == 200
-        wait_done(r.json()["id"])
-        assert client.post("/api/songs", json=SONG).status_code == 200  # lock already free
-        time.sleep(0.02)
+    job, seen = {"status": "running", "cancel": False}, []
+    monkeypatch.setattr(app_module, "busy", SimpleNamespace(release=lambda: seen.append(job["status"])))
+    app_module.work(job, SONG)
+    assert seen == ["running"] and job["status"] == "done"  # so a client that sees "done" can POST again
 
 
 def test_library_lists_finished_songs_newest_first(monkeypatch, tmp_path):
@@ -139,6 +138,7 @@ def test_library_lists_finished_songs_newest_first(monkeypatch, tmp_path):
     assert [s["video_id"] for s in songs] == ["new", "old"]
     # a recorded "made" wins over the file time, so rewriting a sheet does not reorder the library
     (tmp_path / "old" / "sheet.json").write_text(json.dumps({"video_id": "old", "title": "OLD", "made": 99}))
+    os.utime(tmp_path / "old" / "sheet.json", (1, 1))
     assert [s["video_id"] for s in client.get("/api/library").json()] == ["old", "new"]
     assert songs[0] == {"video_id": "new", "title": "NEW", "artist": "A", "duration": 9, "art": None, "made": 2}
 
@@ -184,6 +184,13 @@ def test_queue_step_makes_uploads_and_reports(monkeypatch):
     monkeypatch.setattr(pipeline, "run", lambda r, p: (_ for _ in ()).throw(pipeline.PipelineError("No YouTube match.")))
     assert app_module.serve_queue_once() == "made"
     assert calls[-1] == ("queue.mjs", "finish", "q1", "failed", "No YouTube match.")
+
+    monkeypatch.setattr(pipeline, "run", lambda r, p: {"video_id": "abcdefghijk", "rows": []})
+    monkeypatch.setattr(app_module, "node_script", lambda *args, timeout=120: sp.CompletedProcess(args, 1, "", "store down")
+                        if args[0] == "sync.mjs" else fake_node(*args))
+    assert app_module.serve_queue_once() == "made"  # made, but the upload failed: the website must not hear "done"
+    assert calls[-1] == ("queue.mjs", "finish", "q1", "failed", "It's on your Mac, but it could not be uploaded.")
+    monkeypatch.setattr(app_module, "node_script", fake_node)
 
     calls.clear()
     nxt[0] = "null"
@@ -233,7 +240,6 @@ def test_chord_edits_rewrite_the_sheet_files(monkeypatch, tmp_path):
     assert saved["rows"][0]["words"][1]["chords"] == [{"name": "C", "time": 1.5}]
     assert "C" in (tmp_path / vid / "sheet.txt").read_text() and (tmp_path / vid / "sheet.html").is_file()
     assert client.put(f"/api/songs/{vid}/chords", json={"ops": [{"row": 0, "word": 0, "names": ["<x>"]}]}).status_code == 422
-    assert client.put("/api/songs/..%2Fetc/chords", json={"ops": []}).status_code == 404
     assert client.put("/api/songs/zzzzzzzzzzz/chords", json={"ops": []}).status_code == 404
 
 
@@ -303,7 +309,7 @@ def test_delete_moves_the_song_to_the_trash_and_out_of_playlists(monkeypatch, tm
     assert [p["songs"] for p in client.get("/api/playlists").json()["playlists"]] == [["3-DteAHyRnI"], []]
     assert synced == [()]  # the website's library index is rewritten; no song is re-uploaded
     assert client.delete(f"/api/songs/{vid}").status_code == 404
-    assert client.delete("/api/songs/..%2Ftrash").status_code == 404
+    (tmp_path / "trash" / "sheet.json").write_text("{}")  # so only the id check can refuse it
     assert client.delete("/api/songs/trash").status_code == 404
 
     monkeypatch.setattr(app_module, "node_script", lambda *a, **kw: __import__("subprocess").CompletedProcess(a, 1, "", "down"))

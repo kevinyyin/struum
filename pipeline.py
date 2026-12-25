@@ -108,6 +108,71 @@ def lyric_offset(starts: list[float], envelope, rate: float) -> float:
     return float(shifts[best]) if score[best] * np.sqrt(len(starts)) > 5 * rise.std() else 0.0
 
 
+def run_start(on, i: int, stop: int, gap: int) -> int | None:
+    """Walk back from frame i to where its run of on-frames began: the first one after `gap` off-frames in a row.
+    None if there is no such gap after frame `stop`."""
+    first, off = i, 0
+    while i > stop and off < gap:
+        i -= 1
+        first, off = (i, 0) if on[i] else (first, off + 1)
+    return first if off >= gap else None
+
+
+def catch_first_words(lines: list[dict], audio) -> None:
+    """Move a line's first word back to where the voice starts, if a pause comes before it (audio: 16 kHz vocals).
+    Alignment only hears a line from its published time on, and marks a held word in its middle, so first words
+    come out up to half a second late. Later words are fine and stay."""
+    import librosa
+    import numpy as np
+    from scipy.signal import butter, sosfilt
+    if len(audio) < 16000:
+        return
+    smooth = lambda x, n: np.convolve(x, np.ones(n) / n, "same")
+
+    def level(low: int, high: int):  # dB in one band of the sound, 200 frames a second
+        band = sosfilt(butter(4, [low, high], "band", fs=16000, output="sos"), audio)
+        return 20 * np.log10(smooth(np.sqrt((band[:len(band) // 80 * 80].reshape(-1, 80) ** 2).mean(axis=1)), 3) + 1e-6)
+
+    # The numbers here were set on pictures of the sound of 30 songs.
+    voice, hiss = level(100, 900), level(1500, 5000)
+    loud = np.percentile(voice, 90)
+    breath = (smooth(voice, 11) < loud - 10) & (smooth(voice, 11) - smooth(hiss, 11) < 6)  # quiet and hissy
+    singing = (voice > loud - 18) & ~breath
+
+    def pitch_start(t: float) -> float | None:  # where the note sung around t begins
+        a = max(0.0, t - 0.9)
+        on = librosa.pyin(audio[int(a * 16000):int((t + 0.35) * 16000)], fmin=75, fmax=900, sr=16000,
+                          frame_length=1024, hop_length=160)[1]
+        i = min(int((t - a + 0.12) * 100), len(on) - 1)
+        while i > 0 and not on[i]:
+            i -= 1
+        first = run_start(on, i, 0, 6)
+        return None if first is None else a + first / 100
+
+    before = 0.0  # when the last word before this line starts
+    for n, line in enumerate(lines):
+        words, old = line["words"], line["words"][0]["start"]
+        i = at = int(old * 200)
+        stop = max(0, int((before + 0.05) * 200), int((old - 0.6) * 200))
+        until = min(i + 30, int((words[1]["start"] if len(words) > 1 else line["end"]) * 200), len(singing) - 1)
+        before = words[-1]["start"]
+        while i < until and not singing[i]:
+            i += 1
+        first = run_start(singing, i, stop, 30) if i < len(singing) and singing[i] else None
+        if first is None or old - first / 200 <= 0.04:
+            continue
+        new, note = first / 200, pitch_start(old)
+        if note is not None and new < note < old:  # they disagree: take the later one, so no word moves too far
+            new = note
+        # A trace of guitar or the end of an echo can come first: start where it gets nearly as loud as the word itself.
+        loud_enough = np.percentile(voice[at:at + 40], 75) - 12
+        new = next((k / 200 for k in range(int(new * 200), at) if voice[k] > loud_enough), old)
+        if old - new > 0.04:
+            line["start"] = words[0]["start"] = round(new, 3)
+            if n:
+                lines[n - 1]["end"] = min(lines[n - 1]["end"], line["start"])
+
+
 def video_info(video_id: str) -> dict:
     import yt_dlp
     try:
@@ -237,6 +302,8 @@ def word_times(vocals: Path, lines: list[dict] | None) -> tuple[list[dict], str]
                                 float(seg["start"]), float(seg["end"]))
         if words:
             out.append({"start": words[0]["start"], "end": words[-1]["end"], "words": words})
+    if lines is not None:  # Whisper can miss an opening word, and the voice then starts before the first one it heard
+        catch_first_words(out, audio)
     return out, language
 
 

@@ -18,7 +18,6 @@ const centsOff = (f, ref) => 1200 * Math.log2(f / ref);
 test("every open string is heard within 3 cents, with harmonics", () => {
   for (const s of STRINGS) {
     const f = detectPitch(tone(s.freq), RATE);
-    assert.ok(f, `${s.name}${s.octave}`);
     assert.ok(Math.abs(centsOff(f, s.freq)) < 3, `${s.name}${s.octave}: ${f}`);
   }
 });
@@ -42,6 +41,6 @@ test("silence and noise give no reading", () => {
 });
 
 test("nearestString picks by pitch distance", () => {
-  assert.equal(nearestString(100).name + nearestString(100).octave, "A2"); // closer to 110 than 82.41 in cents
+  assert.equal(nearestString(95.7).name + nearestString(95.7).octave, "A2"); // closer to 110 in cents, to 82.41 in Hz
   assert.equal(nearestString(320).octave, 4);
 });

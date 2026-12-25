@@ -37,12 +37,12 @@ test("passcode and session cookie", () => {
   assert.ok(passcodeOk("hunter22", "hunter22"));
   assert.ok(!passcodeOk("hunter2", "hunter22"));
   assert.ok(!passcodeOk(undefined, "hunter22"));
-  assert.ok(!passcodeOk("x", ""));
+  assert.ok(!passcodeOk("", "")); // no passcode set: nobody gets in
   const cookie = sessionCookie("hunter22").split(";")[0];
   assert.ok(authed(req("https://x/", `a=1; ${cookie}`), "hunter22"));
   assert.ok(!authed(req("https://x/", cookie), "other"));
   assert.ok(!authed(req("https://x/", "strum_auth=00"), "hunter22"));
-  assert.ok(!authed(req("https://x/"), ""));
+  assert.ok(!authed(req("https://x/", sessionCookie("").split(";")[0]), ""));
   assert.match(sessionCookie("p"), /HttpOnly; Secure; SameSite=Lax/);
 });
 
@@ -72,8 +72,11 @@ test("hosted functions refuse without the passcode", async () => {
 test("logins fail closed when the store can't record the attempt", async () => {
   process.env.STRUM_PASSCODE = "right-one";
   const store = memoryBlob();
+  const put = blob.put;
   blob.put = async () => { throw new Error("store down"); };
-  assert.equal((await tryLogin("right-one")).status, 503);
+  assert.equal((await tryLogin("right-one")).status, 503); // no count file, and none can be made
+  await put("auth/failures.json", "[]", {});
+  assert.equal((await tryLogin("right-one")).status, 503); // the file is there, but this guess can't be added
   store.restore();
   delete process.env.STRUM_PASSCODE;
 });

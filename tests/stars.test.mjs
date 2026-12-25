@@ -78,7 +78,7 @@ test("a word that is held gets bigger", () => {
   const s = sheet([[1, .1, "quick brown foxes"], [2, 1, "slow"]]), {scenes} = cutScenes(songLines(s, name), 15, 90);
   placeScene(scenes[0], 0, room(1280, 800, true), measure);
   const size = Object.fromEntries(scenes[0].stars.map((x) => [x.w.text, x.size]));
-  assert.ok(size.slow > size.quick * 2);
+  assert.ok(size.slow > size.quick * 2 && size.slow > size.foxes); // foxes is its line's big word, but not held
 });
 
 test("one word a line stays medium, and it is not a filler word", () => {

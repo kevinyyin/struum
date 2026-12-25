@@ -10,7 +10,7 @@ def test_video_id_from_url(url):
 
 @pytest.mark.parametrize("url", [
     "https://example.com/watch?v=QDYfEBY9NM4", "not a url", "",
-    "https://www.youtube.com/playlist?list=PL123", "file:///etc/passwd"])
+    "https://www.youtube.com/playlist?list=PL123", "ftp://youtu.be/QDYfEBY9NM4"])
 def test_video_id_from_url_rejects(url):
     with pytest.raises(pipeline.PipelineError):
         pipeline.video_id_from_url(url)
@@ -54,7 +54,7 @@ def test_run_rejects_long_video(monkeypatch, tmp_path):
                         lambda vid: {"id": vid, "duration": 3600, "title": "mix", "artist": None, "track": None})
     with pytest.raises(pipeline.PipelineError, match="15 minutes"):
         pipeline.run({"url": "https://youtu.be/QDYfEBY9NM4"}, lambda i, s: None)
-    assert not (pipeline.DATA / "QDYfEBY9NM4").exists()
+    assert list(tmp_path.iterdir()) == []
 
 def test_parse_lrc_drops_leading_title_and_credit_lines():
     text = ("[00:00.18]周杰伦 - 晴天\n[00:01.52]词：周杰伦\n[00:02.64]曲：周杰伦\n"
@@ -71,8 +71,8 @@ def test_join_letters_regroups_latin_in_zh_alignment():
     assert [w["text"] for w in out] == ["我", "爱", "you，ReSo", "宝", "贝"]
     assert (out[2]["start"], out[2]["end"]) == (3.0, 9.5)
     assert pipeline.join_letters(words[:-1], text) == words[:-1]    # counts differ: unchanged
-    merged = [{"text": "ab", "start": 0.0, "end": 1.0}]
-    assert pipeline.join_letters(merged, "ab") == merged               # already multi-char: unchanged
+    merged = [{"text": "ab", "start": 0.0, "end": 1.0}, {"text": "c", "start": 1.0, "end": 2.0}]
+    assert pipeline.join_letters(merged, "abc") == merged               # already multi-char: unchanged
 
 def test_fetch_lyrics_searches_when_get_is_unsynced_or_wrong_length(monkeypatch):
     import httpx
@@ -179,15 +179,17 @@ def test_words_and_chords_run_side_by_side_and_a_cancel_waits_for_the_words(monk
     import threading, time
     fake_models(monkeypatch, tmp_path)
     words_started, words_done = threading.Event(), []
+    together = threading.Barrier(2, timeout=5)  # opens only when both steps are running
 
     def word_times(vocals, lrc):
         words_started.set()
+        together.wait()
         time.sleep(0.1)
         words_done.append(any(p.name.startswith("tmp") for p in tmp_path.iterdir()))  # its files are still there
         return [], "en"
 
     monkeypatch.setattr(pipeline, "word_times", word_times)
-    monkeypatch.setattr(pipeline, "detect_chords", lambda f: [] if words_started.wait(5) else 1 / 0)
+    monkeypatch.setattr(pipeline, "detect_chords", lambda f: (together.wait(), [])[1])
 
     def cancel_after_chords(i, step):
         if i == 2 and words_started.is_set():
@@ -206,3 +208,70 @@ def test_fetch_lyrics_skips_records_without_a_duration(monkeypatch):
     real = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     assert pipeline.fetch_lyrics("A", "T", 200.0) is None
+
+
+def sung(seconds, notes, breaths=(), faint=()):
+    """16 kHz audio with a sung-like note (pitch and overtones) in each (start, end), the same note 15 dB quieter in
+    each faint one, and hiss in each breath."""
+    import numpy as np
+    t = np.arange(int(seconds * 16000)) / 16000
+    inside = lambda spans: sum(((t >= a) & (t < b)).astype(float) for a, b in spans) if spans else 0.0
+    note = sum(np.sin(2 * np.pi * 220 * k * t) / k for k in range(1, 8)) * 0.2
+    hiss = np.random.default_rng(0).normal(0, 0.06, len(t))
+    return (note * (inside(notes) + 0.18 * inside(faint)) + hiss * inside(breaths)).astype(np.float32)
+
+def two_lines(first_word):
+    line = lambda *starts: {"start": starts[0], "end": starts[-1] + 0.4,
+                            "words": [{"text": "la", "start": s, "end": s + 0.4} for s in starts]}
+    return [line(0.5, 0.9), line(first_word, 2.8)]
+
+def test_a_late_first_word_moves_back_to_where_the_voice_starts():
+    lines = two_lines(2.3)
+    lines[0]["end"] = 2.25                               # the line before was drawn out up to the late word
+    pipeline.catch_first_words(lines, sung(4, [(0.5, 1.3), (2.0, 3.2)]))
+    assert lines[1]["words"][0]["start"] == pytest.approx(2.0, abs=0.04)
+    assert lines[1]["start"] == lines[1]["words"][0]["start"]
+    assert lines[1]["words"][1]["start"] == 2.8          # only the first word moves
+    assert lines[0]["end"] <= lines[1]["start"]
+    assert [w["start"] for w in lines[0]["words"]] == [0.5, 0.9]
+
+def test_a_breath_before_the_voice_is_not_its_start():
+    lines = two_lines(2.3)
+    pipeline.catch_first_words(lines, sung(4, [(0.5, 1.3), (2.0, 3.2)], breaths=[(1.7, 2.0)]))
+    assert lines[1]["words"][0]["start"] == pytest.approx(2.0, abs=0.04)
+
+def test_a_faint_sound_before_the_voice_is_not_its_start():
+    lines = two_lines(2.3)                               # a trace of guitar left in the vocals, then the word
+    pipeline.catch_first_words(lines, sung(4, [(0.5, 1.3), (2.0, 3.2)], faint=[(1.9, 2.0)]))
+    assert lines[1]["words"][0]["start"] == pytest.approx(2.0, abs=0.04)
+
+@pytest.mark.parametrize("first_word, notes", [
+    (2.3, [(0.5, 3.2)]),                # the voice runs on from the line before: no pause to go by
+    (2.3, [(0.5, 2.1), (2.18, 3.2)]),   # a gap too short to be a pause
+    (1.9, [(0.5, 1.3), (2.0, 3.2)])])   # already early: a word never moves later
+def test_a_first_word_stays_without_a_clear_earlier_start(first_word, notes):
+    lines = two_lines(first_word)
+    pipeline.catch_first_words(lines, sung(4, notes))
+    assert lines == two_lines(first_word)
+
+@pytest.mark.parametrize("seconds", [0, 0.01, 2.0, 4])
+def test_first_words_survive_silent_or_short_audio(seconds):
+    lines = two_lines(2.3)
+    pipeline.catch_first_words(lines, sung(seconds, []))
+    assert lines == two_lines(2.3)
+
+@pytest.mark.parametrize("published, first_word", [(True, 2.0), (False, 2.3)])
+def test_only_published_lyrics_get_their_first_words_caught(monkeypatch, published, first_word):
+    """Whisper can miss a line's opening word; the voice then starts before the first word it did hear."""
+    import sys, types
+    heard = [{"text": "la la", "start": 0.5, "end": 1.3}, {"text": "la la", "start": 2.3, "end": 3.2}]
+    whisper = types.SimpleNamespace(detect_language=lambda audio: "xx", transcribe=lambda audio, language: {"segments": heard})
+    fake = types.ModuleType("whisperx")
+    fake.load_audio, fake.load_model = lambda path: sung(4, [(0.5, 1.3), (2.0, 3.2)]), lambda *a, **k: whisper
+    alignment, audio = types.ModuleType("whisperx.alignment"), types.ModuleType("whisperx.audio")
+    alignment.DEFAULT_ALIGN_MODELS_HF = alignment.DEFAULT_ALIGN_MODELS_TORCH = {}  # no model for "xx": times are interpolated
+    audio.SAMPLE_RATE = 16000
+    for m in (fake, alignment, audio):
+        monkeypatch.setitem(sys.modules, m.__name__, m)
+    lines, _ = pipeline.word_times("vocals.wav", [{"start": l["start"], "text": l["text"]} for l in heard] if published else None)
+    assert lines[1]["words"][0]["start"] == pytest.approx(first_word, abs=0.04)

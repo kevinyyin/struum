@@ -7,6 +7,7 @@ test("transpose", () => {
   assert.equal(transpose("C", 2), "D");
   assert.equal(transpose("Am7", -2), "Gm7");
   assert.equal(transpose("B", 1), "C");
+  assert.equal(transpose("E", 1), "F");
   assert.equal(transpose("C/E", 2), "D/F#");
   assert.equal(transpose("A", 1, FLAT), "Bb");
   assert.equal(transpose("F#m7b5", 0), "F#m7b5");
@@ -41,14 +42,11 @@ test("slash bass that is the chord's third or fifth keeps its letter", () => {
   assert.equal(shown0(["Bb", "F", "Bb", "F/A", "Gb/Bb"]), "Bb F Bb F/A Gb/Bb");
   assert.equal(transpose("C/E", 2), "D/F#");
 });
-test("suggest handler pattern: transpose then suggestCapo", () => {
-  assert.equal(suggestCapo(["C", "G", "Am", "F"].map((n) => transpose(n, 0))), 5);
-  assert.equal(suggestCapo(["C", "G", "Am", "F"].map((n) => transpose(n, 2))), 7);
-});
 test("suggestCapo picks the fret with most open shapes", () => {
   assert.equal(suggestCapo(["C", "G", "Am", "Em"]), 0);
   assert.equal(suggestCapo(["E", "B", "C#m", "F#m"]), 4);   // plays as C G Am Dm
   assert.equal(suggestCapo(["C", "G", "Am", "F"]), 5);      // plays as G D Em C
+  assert.equal(suggestCapo(["D", "A", "Bm", "G"]), 7);      // the highest fret it tries
   assert.equal(suggestCapo([]), 0);
   assert.equal(suggestCapo(["Bm7", "F#m7", "Em7"]), 2);    // m7 shapes count as open: Am7 Em7 Dm7
 });
@@ -63,6 +61,7 @@ test("fingering lookup and diagram", () => {
   assert.deepEqual(findFingering(db, "F#m7").frets, [2, 4, 2, 2, 2, 2]); // the barre, not the muted 2x222x
   assert.deepEqual(findFingering(db, "G").frets, [3, 2, 0, 0, 0, 3]);
   assert.deepEqual(findFingering(db, "E/Ab"), findFingering(db, "E/G#")); // either spelling of the bass
+  assert.equal(findFingering(db, "E/Ab").noBass, undefined); // and really found, not two plain E shapes
   assert.equal(findFingering(db, "C/G").noBass, undefined);
   assert.deepEqual(findFingering(db, "Am7/G"), {...findFingering(db, "Am7"), noBass: true}); // no such shape: the plain chord, flagged
   assert.deepEqual(findFingering(db, "Em7").frets, [0, 2, 0, 0, 0, 0]); // not the dataset's first, 0x000x

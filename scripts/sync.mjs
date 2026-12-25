@@ -14,7 +14,7 @@ const upload = (path, body, contentType) => put(path, body, {access: "private", 
 // one level down, so they drop out of library.json; their files stay in the store (see README "Hosted copy").
 async function localSongs() {
   const songs = [];
-  for (const dir of await readdir(DATA).catch(() => [])) {
+  for (const dir of await readdir(DATA)) {
     const f = new URL(`${dir}/sheet.json`, DATA);
     try {
       const s = JSON.parse(await readFile(f, "utf8"));

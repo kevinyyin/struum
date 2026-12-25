@@ -8,7 +8,7 @@ const sheet = () => ({
   rows: [
     { type: "instrumental", start: 0, end: 4, chords: [{ time: 0, name: "G" }, { time: 2, name: "C" }] },
     { type: "lyrics", start: 4, end: 8, words: [
-      { text: "My", start: 4, chords: [{ time: 4, name: "G" }] },
+      { text: "My", start: 4, chords: [{ time: 4.2, name: "G" }] },
       { text: "friends", start: 5, chords: [] },
       { text: "are", start: 6.5, chords: [] },
     ] },
@@ -17,7 +17,7 @@ const sheet = () => ({
 
 test("changing a chord keeps its time; lyrics are untouched", () => {
   const out = applyChordEdits(sheet(), [{ row: 1, word: 0, names: ["Em"] }]);
-  assert.deepEqual(out.rows[1].words[0].chords, [{ time: 4, name: "Em" }]);
+  assert.deepEqual(out.rows[1].words[0].chords, [{ time: 4.2, name: "Em" }]);
   assert.equal(out.rows[1].words[1].text, "friends");
   assert.ok(out.edited > 0);
 });
