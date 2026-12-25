@@ -979,13 +979,14 @@ function refresh() {
 }
 
 // Chord pills hang over the words after them (width-0 slot), so a long chord never splits a word.
-// Only where two pills would touch is the later word pushed right. Needs layout, so it runs while visible.
+// Only where two pills would touch is the later word pushed right, and pills that would hang over the edge of the page
+// move left as far as there is room. Needs layout, so it runs while visible.
 function settle() {
   if (view !== "song") return;
   for (const row of rowEls) {
     if (row.classList.contains("inst") || row.classList.contains("bare")) continue;
-    const words = [...row.children];
-    for (const w of words) w.style.marginLeft = "";
+    const words = [...row.children], edge = row.getBoundingClientRect().right - 6;
+    for (const w of words) w.style.marginLeft = w.firstElementChild.style.marginLeft = "";
     let lastRight = -Infinity, lastTop = null;
     for (const w of words) {
       const pills = w.firstElementChild;
@@ -997,6 +998,8 @@ function settle() {
         w.style.marginLeft = `${lastRight + 4 - box.left}px`;
         box = first.getBoundingClientRect();
       }
+      const over = last.getBoundingClientRect().right - edge;
+      if (over > 0) pills.style.marginLeft = `${-Math.min(over, Math.max(box.left - Math.max(lastRight + 4, 0), 0))}px`;
       lastTop = box.top;
       lastRight = last.getBoundingClientRect().right;
     }
@@ -1010,12 +1013,12 @@ document.fonts?.ready.then(() => settle());
 function setLarge(on) {
   document.body.classList.toggle("large-sheet", on);
   $("large").setAttribute("aria-pressed", String(on));
-  store.set("strum_large", on ? "1" : "0");
+  store.set("strum_big", on ? "1" : "0"); // not "strum_large": the first play used to set that one by itself
   settle();
   if (activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center"}); // keep your place
 }
 $("large").onclick = () => setLarge(!document.body.classList.contains("large-sheet"));
-if (store.get("strum_large") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
+if (store.get("strum_big") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
 
 const bump = (key, d, lo, hi) => () => { ctl[key] = clamp(ctl[key] + d, lo, hi); refresh(); };
 $("capo-down").onclick = bump("capo", -1, 0, 7);
@@ -1237,7 +1240,6 @@ audio.addEventListener("play", () => {
   stayAwake();
   if (!ticking) { ticking = true; tick(); }
   if (held) { held = null; drawContext(); }
-  if (store.get("strum_large") === null) setLarge(true); // never chosen: the first play turns the large sheet on
 });
 // 2. a loop that runs to the end of the song starts over instead of stopping
 audio.addEventListener("ended", () => {

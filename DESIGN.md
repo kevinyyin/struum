@@ -23,31 +23,31 @@ typography:
     letterSpacing: "-.04em"
   chord-now:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "84px"
+    fontSize: "56px"
     fontWeight: 500
     lineHeight: 1
     letterSpacing: "-.04em"
   chord-now-wide:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "148px"
+    fontSize: "96px"
     fontWeight: 500
     lineHeight: 1
     letterSpacing: "-.04em"
   chord-next:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "30px"
+    fontSize: "24px"
     fontWeight: 500
     lineHeight: 1.1
     letterSpacing: "-.02em"
   page-title:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "38px"
+    fontSize: "32px"
     fontWeight: 600
     lineHeight: 1.05
     letterSpacing: "-.025em"
   page-title-wide:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "44px"
+    fontSize: "36px"
     fontWeight: 600
     lineHeight: 1.05
     letterSpacing: "-.025em"
@@ -59,7 +59,7 @@ typography:
     letterSpacing: "-.015em"
   lyric:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "19px"
+    fontSize: "17px"
     fontWeight: 500
     lineHeight: 1.25
   lyric-large:
@@ -69,7 +69,7 @@ typography:
     lineHeight: 1.25
   chord:
     fontFamily: "Figtree, PingFang SC, PingFang TC, Hiragino Sans GB, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "14px"
     fontWeight: 600
     lineHeight: 1
   song-name:
@@ -148,7 +148,7 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.night}"
     rounded: "{rounded.full}"
-    size: "64px"
+    size: "52px"
   field:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.ink}"
@@ -247,14 +247,14 @@ All have faint, still specks. The choice is remembered on the device as `strum_t
 
 ### Hierarchy
 - **Tuner note** (500, 168px). The dash before you start is 84px in rest.
-- **Chord now** (500, up to 84px on phones, up to 148px in the wide column, up to 72px in short wide windows).
-- **Chord next** (500, up to 30px on phones, 40px wide).
-- **Page title** (600, 38px, 44px wide, balanced wrap): one per page. The passcode page uses 76px and the song in progress 32px.
-- **Section title** (600, 24px): "From Spotify", and the song name on the Keep playing card.
-- **Song title in the panel**: 500 at 17px on one centred line on phones. 600 at 27px on up to two lines in the wide column.
-- **Lyrics** (500): 19px on phones, 21px wide. The large sheet is 24px and 30px.
-- **Chords over words** (600): 15px on phones, 16px wide. The large sheet is 17px and 20px. Lines with only chords use 1.15 times that.
-- **Song name in lists** (500, 17px). **Artist and other second lines** (400, 15px).
+- **Chord now** (500, up to 56px on phones, up to 96px in the wide column, up to 64px in short wide windows).
+- **Chord next** (500, up to 24px on phones, 30px wide). The small letters of both are never under 11px.
+- **Page title** (600, 32px, 36px wide, balanced wrap): one per page. The passcode page uses 76px and the song in progress 32px.
+- **Section title** (600, 24px): "From Spotify". The song name on the Keep playing card is 20px.
+- **Song title in the panel**: 500 at 17px on one centred line on phones. 600 at 20px on up to two lines in the wide column.
+- **Lyrics** (500): 17px on phones, 18px wide. The large sheet is 24px and 30px.
+- **Chords over words** (600): 14px. The large sheet is 17px and 20px. Lines with only chords use 1.15 times that.
+- **Song name in lists** (500, 17px). **Artist and other second lines** (400, 15px). In the cover grid 15px, on up to two lines, and 13px.
 - **Body** (400, 16px). Text fields are 16px or more, so iOS does not zoom in.
 - **Small text**: phone tab labels 13px, times 14px with tabular numbers, the word "Capo" 12px, theme names 12px (13px wide), the shortcut line 13px.
 
@@ -265,7 +265,9 @@ All have faint, still specks. The choice is remembered on the device as `strum_t
 
 **The Still Words Rule.** Every sheet line has the same weight. The current line turns white and nothing else about it changes, so no word moves.
 
-**The Large Sheet Rule.** The size button or S switches the sheet size. The choice is remembered. If it was never chosen, the first press of play turns the large sheet on.
+**The Large Sheet Rule.** The size button or S switches the sheet size. The choice is remembered. It is off until you choose it: the owner wants as many lines in view as fit (2026-12-25).
+
+**The Many Lines Rule.** The sheet gets the screen. On a 390 by 844 phone at least 4 whole lines are in view when a song opens and 8 while it plays; on a 1440 by 900 window at least 10 and 13. A wrapped line keeps room above it for chords only if it has some.
 
 ## Layout
 
@@ -281,15 +283,15 @@ Between the panel and the sheet, and scrolling away with it: artist, tempo and s
 ### Wide
 From 761px, or from 600px when the window is at most 500px high (a phone held sideways), the tabs become a 76px bar at the top with the Strum name on the left and a white "Add a song" button on the right.
 
-The panel becomes a full-height left column, 36vw between 376px and 460px, with the player at its foot. The sheet takes the rest, up to 1000px, with 56px sides. There is no line or colour between the two. Page sides are at least 48px. Pages are at most 1320px wide. Playlist, tuner and add pages are at most 860px.
+The panel becomes a full-height left column, 28vw between 352px and 400px, with the player at its foot. The sheet takes the rest, up to 1000px, with 56px sides. There is no line or colour between the two. Page sides are at least 48px. Pages are at most 1320px wide. Playlist, tuner and add pages are at most 860px.
 
 Short wide windows drop the cover, the artist and the shortcut line, and put the chord now, its diagram and the next chord in one row.
 
 ### Lists
-The song grid fills with columns of at least 150px, or 176px wide. Gaps are 20px by 14px, or 28px by 18px wide. The list view is one column of 64px covers, at most 860px wide.
+The song grid fills with columns of at least 98px (three on most phones), or 140px wide; playlists keep 150px. Gaps are 18px by 12px, or 24px by 16px wide. The list view is one column of 64px covers, at most 860px wide.
 
 ### Touch and safe areas
-Buttons, fields and tabs are at least 44px tall. The 28px timeline has a 44px touch area. Smaller, on purpose: icon buttons in playlist rows are 40px wide, the capo buttons are 36px wide below 340px, and chords in edit mode are 40px tall. "Keep playing" is 40px, inside a card that is one link. Chords on the sheet are about 24px tall, inside a line that is itself a button.
+Buttons, fields and tabs are at least 44px tall. The 28px timeline has a 44px touch area. Smaller, on purpose: icon buttons in playlist rows are 40px wide, the capo buttons are 36px wide below 340px, and chords in edit mode are 40px tall. "Keep playing" is 32px, inside a card that is one link. Chords on the sheet are about 24px tall, inside a line that is itself a button.
 
 `--top`, `--foot`, `--left` and `--right` hold the safe-area insets. The panel, dock, tab bar, menus, error message and star view add them to their padding or position. On an iPhone's home screen the sky runs under the status bar.
 
@@ -331,7 +333,7 @@ The app icon is a white guitar pick, tilted 14 degrees to the left, on near-blac
 ### Covers and Song Lists
 In the grid a square cover fills the column, with the name and artist under it. It grows 3% on hover. In rows the cover is 64px.
 
-The song you played last leads the Songs page as a raised card with a 108px cover (116px wide), a "Keep playing" button, and a faint constellation behind it that is made from that song's id. An 8px white dot before the name marks a new song. A dot breathes while a song is being made.
+The song you played last leads the Songs page as a raised card with an 84px cover, a "Keep playing" button, and a faint constellation behind it that is made from that song's id. An 8px white dot before the name marks a new song. A dot breathes while a song is being made.
 
 A playlist is a strip of thin slices of its first six covers. The playlist page has the same strip, 92px tall. A playlist with no songs has a plain raised strip.
 
@@ -342,7 +344,7 @@ The chord now is on the left with its diagram, and the next chord is at the righ
 Drawn by chords.js as black lines and coloured with the current text colour. Above the sheet they are in rest, and the sounding one is white. A slash chord with no diagram of its own shows the plain chord, with a note under it such as "Am7 shape".
 
 ### Sheet
-Chords sit over the word where they change. They have no box at rest. The sounding chord is a white pill with night text. Tapping a chord opens its diagram. Tapping the rest of the line jumps there. A looped line has a raised band across the sheet. Chinese characters join without a word gap.
+Chords sit over the word where they change. They have no box at rest. The sounding chord is a white pill with night text. Tapping a chord opens its diagram. A chord that would hang over the edge of the page moves left. Tapping the rest of the line jumps there. A looped line has a raised band across the sheet. Chinese characters join without a word gap.
 
 ### Star View (signature)
 Opened with the star button or V, over the whole window. Closed with the close button, Escape, V or Back: it is an entry of its own in the browser's history. `static/stars.js` cuts the song into scenes and draws them on a canvas; `static/starview.js` is the page around it.
@@ -357,7 +359,7 @@ Opened with the star button or V, over the whole window. Closed with the close b
 ### Dock
 - **Timeline:** one segment per line, 3px tall, 7px on hover, 14px for looped lines. Played is white. Drag across it to loop lines.
 - **Capo stepper:** minus, the number (600, 18px) and plus, with no box.
-- **Play:** a 64px white circle in the middle. It shrinks to 94% while pressed.
+- **Play:** a 52px white circle in the middle. It shrinks to 94% while pressed.
 - **Size and loop:** icon buttons.
 
 Keyboard: Space plays, left and right move a line, L loops, Shift with an arrow makes the loop longer, minus and plus move the capo, S changes the size, V opens the star view. The wide player shows this line, except on touch screens and in short windows.

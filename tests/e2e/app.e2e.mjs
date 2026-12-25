@@ -204,6 +204,26 @@ e2e("The song page", {}, (scenario) => {
     assert.equal(await size(), small);
   });
 
+  scenario("playing never makes the sheet large, nor does the choice the first play used to store", async ({page}) => {
+    const size = () => row(page, 1).evaluate((r) => parseFloat(getComputedStyle(r.querySelector(".w")).fontSize));
+    const pressed = () => page.locator("#large").getAttribute("aria-pressed");
+    await openSong(page);
+    const small = await size();
+    await play(page);
+    assert.equal(await size(), small);
+    assert.equal(await pressed(), "false");
+    await page.evaluate(() => localStorage.setItem("strum_large", "1"));
+    await page.reload();
+    await ready(page);
+    assert.equal(await size(), small);
+    assert.equal(await pressed(), "false");
+    await page.locator("#large").click(); // your own choice still counts
+    await page.reload();
+    await ready(page);
+    assert.ok(await size() > small);
+    assert.equal(await pressed(), "true");
+  });
+
   scenario("the sheet can be saved as text and as a web page", async ({page}) => {
     await openSong(page);
     await page.locator("#more").click();
