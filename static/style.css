@@ -97,10 +97,10 @@ body.on-song .error { bottom: calc(164px + var(--foot)); }
 /* covers are the only pictures, and the only strong colour */
 .fld { display: grid; place-items: center; background: var(--raised); overflow: hidden; }
 .fld img { width: 100%; height: 100%; object-fit: cover; }
-img.fld { object-fit: cover; }
+.fld img:not([src]) { visibility: hidden; } /* a cover that could not load: the plain tile behind it, not the broken-picture sign */
 /* a playlist: slices of its songs' covers, like record spines on a shelf */
 .strip { display: flex; align-items: stretch; gap: 2px; background: none; }
-.strip:empty { background: var(--raised); }
+.strip:empty, .strip:has(img:not([src])) { background: var(--raised); }
 .strip img { flex: 1; width: 0; min-width: 0; background: var(--raised); }
 
 /* rows and grids of songs */
@@ -226,6 +226,7 @@ body.on-song main { scroll-padding: calc(200px + var(--top)) 0 calc(190px + var(
 .before { padding: 18px 22px 10px; display: grid; gap: 14px; }
 .before .pills, .before .tabs { margin-left: -12px; }
 .shapes { position: relative; display: flex; gap: 8px; margin-inline: -22px; padding-inline: 14px; overflow-x: auto; scroll-behavior: smooth; scrollbar-width: none; }
+.shapes:focus-visible, .strum:focus-visible { outline-offset: -3px; border-radius: 14px; }
 .shapes .shape { flex: none; min-width: 88px; padding: 8px 8px 6px; color: var(--rest); font-weight: 600; font-size: 18px; line-height: 1.2; transition: color .25s var(--ease); }
 .shapes .shape.now { color: var(--ink); }
 .strum b { display: block; font-size: 26px; font-weight: 600; letter-spacing: .06em; white-space: pre-wrap; }
@@ -248,7 +249,7 @@ body.on-song main { scroll-padding: calc(200px + var(--top)) 0 calc(190px + var(
 .w.join { margin-right: -.28em; }
 .c { height: calc(var(--chord) * 1.85); width: 0; display: flex; align-items: flex-start; white-space: nowrap; }
 .row.bare .c { display: none; }
-.chord { flex: none; display: inline-block; font-size: var(--chord); line-height: 1; font-weight: 600; padding: .3em .45em; border-radius: .45em; margin-left: -.45em; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
+.chord { flex: none; display: inline-block; min-width: 24px; text-align: center; font-size: var(--chord); line-height: 1; font-weight: 600; padding: .3em .45em; border-radius: .45em; margin-left: -.45em; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .c .chord + .chord { margin-left: 0; }
 .row.inst .chord { font-size: calc(var(--chord) * 1.15); }
 .chord:hover { background: var(--control); }
@@ -295,7 +296,8 @@ audio { display: none; }
 .editing-chords .row, .editing-chords .row:hover { cursor: default; background: none; }
 .editing-chords .row.bare .c { display: flex; }
 .editing-chords .w { cursor: copy; border-radius: 8px; }
-.editing-chords .w:hover { background: var(--raised); }
+.editing-chords .w:hover { background: var(--raised); color: var(--soft); }
+.editing-chords .w > :focus-visible { border-radius: .45em; }
 .editing-chords .c { height: 46px; }
 .editing-chords .row.inst { gap: 6px; }
 .editing-chords .chord { display: inline-grid; place-items: center; min-width: 40px; height: 40px; margin-left: 0; margin-right: 4px; background: var(--control); color: var(--ink); border-radius: 12px; }
@@ -431,10 +433,13 @@ footer.st-bar { bottom: calc(4px + var(--foot)); gap: 12px; padding-inline: calc
   .chords-now { grid-template: "name shape next" auto / 1fr auto auto; align-items: center; min-height: 0; }
   #now-name { font-size: clamp(20px, (var(--col) - var(--left) - 236px) * 1.5 / var(--n, 1), 72px); } #now-shape svg { width: min(100px, 24vh); } #next-shape svg { width: min(56px, 14vh); }
   .dock { padding: 6px 24px 12px calc(24px + var(--left)); } .player { row-gap: 4px; }
+  .editing-chords .deck { padding-bottom: 128px; } .editbar { min-height: 0; } .eb-chips { flex-wrap: nowrap; }
+  .menu { max-height: calc(100vh - 100% - 30px); } /* 100%: the button it hangs from */
 }
-@media (min-width: 600px) and (max-height: 499px) { /* the star view on a phone on its side: the next chord goes beside the chord now */
+@media (min-width: 600px) and (max-height: 499px) { /* a phone on its side. Star view: the next chord goes beside the chord now */
   .st-chord { display: flex; flex-direction: row-reverse; justify-content: center; align-items: center; gap: 24px; } #st-next { min-height: 0; font-size: 28px; }
   header.st-bar { top: calc(12px + var(--top)); } header.st-bar p { flex: none; width: 24%; margin-right: auto; }
+  #look-menu { position: fixed; inset: auto calc(100px + var(--right)) 10px auto; max-height: calc(100vh - 20px); } /* beside its button: there is no room below it */
 }
 @media (pointer: coarse) { .keys { display: none; } }
 @media (prefers-reduced-motion: reduce) {

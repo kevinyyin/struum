@@ -372,7 +372,7 @@ A 50px raised pill with soft placeholder text. The white submit button sits insi
 Tabs are 44px of text. The selected one is white and the others are in rest. In the phone tab bar the current page is white at weight 600 and the others are soft. There is no fill behind any of them.
 
 ### Menus
-On phones a sheet 10px from the sides and bottom. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens.
+On phones a sheet 10px from the sides and bottom. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens. On a phone on its side the Look sheet opens beside its button, as there is no room below it.
 
 The **Look** sheet (the sliders button on Songs) holds "Show songs as: Covers, List" and the five theme previews in one row, 400px wide on wide screens. The preview in use has a white ring. A choice applies at once and the sheet stays open. A song's More menu has "Theme", which opens the same previews. Both are native radio buttons.
 

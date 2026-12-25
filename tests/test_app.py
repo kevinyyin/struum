@@ -8,7 +8,7 @@ import app as app_module
 import pipeline
 
 client = TestClient(app_module.app, base_url="http://127.0.0.1:8000")
-SONG = {"url": "https://youtu.be/abc"}
+SONG = {"url": "https://youtu.be/abcdefghijk"}
 
 
 def wait_done(job_id):
@@ -70,11 +70,27 @@ def test_second_post_conflicts_while_running(monkeypatch):
     {"nope": 1},
     {"artist": "a", "title": "t"},
     {"url": 5},
-    {"url": "x", "foo": 1},
-    {"url": "x", "artist": "a", "title": "t", "duration": 1},
+    SONG | {"foo": 1},
+    SONG | {"artist": "a", "title": "t", "duration": 1},
 ])
 def test_bad_body(body):
     assert client.post("/api/songs", json=body).status_code == 422
+
+
+def test_a_link_that_is_not_one_video_is_refused_before_a_job_starts(monkeypatch):
+    ran = []
+    monkeypatch.setattr(pipeline, "run", lambda request, progress: ran.append(request) or {})
+    before = len(app_module.jobs)
+    for link in ("https://www.youtube.com/playlist?list=PLabcdefghijk", "https://www.youtube.com/@someone", "https://youtu.be/abc",
+                 "https://example.com/watch?v=abcdefghijk", "x"):
+        r = client.post("/api/songs", json={"url": link})
+        assert r.status_code == 422, link
+        assert r.json()["detail"] == "That is not a link to a single YouTube video.", link
+    assert len(app_module.jobs) == before
+    r = client.post("/api/songs", json=SONG)  # nothing is in its way
+    assert r.status_code == 200
+    wait_done(r.json()["id"])
+    assert ran == [SONG]
 
 
 def test_artist_title_duration_accepted(monkeypatch):
@@ -197,6 +213,43 @@ def test_queue_step_makes_uploads_and_reports(monkeypatch):
         app_module.busy.release()
 
 
+def test_a_song_whose_upload_failed_is_not_reported_as_done(monkeypatch):
+    import subprocess as sp
+    calls = []
+
+    def fake_node(*args, timeout=120, stdin=None):
+        calls.append(args)
+        if args[:2] == ("queue.mjs", "next"):
+            return sp.CompletedProcess(args, 0, '{"id": "q1", "artist": "Clairo", "title": "Sofia", "duration": 188}', "")
+        return sp.CompletedProcess(args, 1 if args[0] == "sync.mjs" else 0, "", "store down")
+
+    monkeypatch.setattr(app_module, "node_script", fake_node)
+    monkeypatch.setattr(pipeline, "run", lambda request, progress: {"video_id": "abcdefghijk", "rows": []})
+    assert app_module.serve_queue_once() == "made"
+    told = [c for c in calls if c[:2] == ("queue.mjs", "finish")]
+    assert [c[2:4] for c in told] == [("q1", "failed")]
+    assert "upload" in told[0][4]
+    assert app_module.busy.acquire(blocking=False)  # and the next song can be made
+    app_module.busy.release()
+
+
+def test_a_script_that_takes_too_long_is_a_failure_not_a_crash():
+    out = app_module.node_script("edit.mjs", "apply", timeout=0.001, stdin="{}")  # Node alone takes longer to start
+    assert out.returncode != 0
+    assert (out.stdout or "").strip() == "" and isinstance(out.stderr, str)  # callers log it
+
+
+def test_playlists_that_cannot_be_read_are_an_error_not_an_empty_list(monkeypatch, tmp_path):
+    fake = (app_module.ROOT / "tests" / "helpers" / "fake_blob.mjs").as_uri()
+    monkeypatch.setenv("NODE_OPTIONS", f"--import={fake}")
+    monkeypatch.setenv("FAKE_STORE", str(tmp_path))
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "fake")
+    assert client.get("/api/playlists").json() == {"playlists": [], "etag": None}  # the store is up and holds none
+    monkeypatch.setenv("FAKE_DOWN", "1")
+    r = client.get("/api/playlists")
+    assert r.status_code == 502 and r.json()["detail"]
+
+
 def test_playlists_round_trip_through_the_local_file(monkeypatch, tmp_path):
     monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
     monkeypatch.setenv("STRUM_PLAYLISTS_FILE", str(tmp_path / "playlists.json"))
@@ -237,6 +290,63 @@ def test_chord_edits_rewrite_the_sheet_files(monkeypatch, tmp_path):
     assert client.put("/api/songs/zzzzzzzzzzz/chords", json={"ops": []}).status_code == 404
 
 
+def edit_with_a_website(monkeypatch, tmp_path, local_edited, website):
+    """Adds a C over "friends" on the Mac while the website is connected. website: its answer to the pull,
+    (returncode, sheet). Returns (the answer to the page, the scripts that ran, the song's folder)."""
+    import json, subprocess as sp
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "fake")
+    monkeypatch.setattr(pipeline, "DATA", tmp_path)
+    vid, real, calls = "abcdefghijk", app_module.node_script, []
+    folder = tmp_path / vid
+    folder.mkdir()
+    (folder / "sheet.json").write_text(json.dumps(website_sheet("G", local_edited)))
+
+    def node(*args, timeout=120, stdin=None):
+        calls.append((*args, timeout) if args[1] == "pull" else args)
+        if args[1] == "pull":
+            return sp.CompletedProcess(args, website[0], json.dumps(website[1]) if website[1] else "", "offline")
+        if args[0] == "sync.mjs":
+            return sp.CompletedProcess(args, 0, "", "")
+        return real(*args, timeout=timeout, stdin=stdin)
+
+    monkeypatch.setattr(app_module, "node_script", node)
+    r = client.put(f"/api/songs/{vid}/chords", json={"ops": [{"row": 0, "word": 1, "names": ["C"]}]})
+    assert calls[0] == ("edit.mjs", "pull", vid, 20)
+    return r, [c[:2] for c in calls[1:]], folder
+
+
+def website_sheet(chord, edited):
+    vid = "abcdefghijk"
+    return {"video_id": vid, "url": "https://www.youtube.com/watch?v=" + vid, "title": "T", "artist": "A", "duration": 10,
+            "bpm": 100, "beats_per_bar": 4, "strum": "D", "language": "en", "rows": [{"type": "lyrics", "start": 1.0, "end": 3.0, "words": [
+                {"text": "My", "start": 1.0, "chords": [{"name": chord, "time": 1.0}]},
+                {"text": "friends", "start": 1.5, "chords": []}]}]} | ({"edited": edited} if edited else {})
+
+
+@pytest.mark.parametrize("local_edited", [100, None])
+def test_an_edit_on_top_of_a_newer_sheet_from_the_website_is_refused(monkeypatch, tmp_path, local_edited):
+    import json
+    newer = website_sheet("Em7", 200)
+    r, ran, folder = edit_with_a_website(monkeypatch, tmp_path, local_edited, (0, newer))
+    assert r.status_code == 409 and r.json()["detail"]
+    assert json.loads((folder / "sheet.json").read_text()) == newer  # the Mac has caught up: a reload shows it
+    assert "Em7" in (folder / "sheet.txt").read_text() and "Em7" in (folder / "sheet.html").read_text()
+    assert all(script != "sync.mjs" for script, _ in ran)  # nothing was uploaded
+
+
+@pytest.mark.parametrize("website", [(1, None), (0, "same"), (0, "older"), (0, "never edited")],
+                         ids=["offline", "same", "older", "never edited"])
+def test_an_edit_goes_on_when_the_website_has_nothing_newer(monkeypatch, tmp_path, website):
+    import json
+    edited = {"same": 100, "older": 50, "never edited": None}
+    answer = (website[0], website_sheet("Em7", edited[website[1]]) if website[1] else None)
+    r, ran, folder = edit_with_a_website(monkeypatch, tmp_path, 100, answer)
+    assert r.status_code == 200
+    words = json.loads((folder / "sheet.json").read_text())["rows"][0]["words"]
+    assert [[c["name"] for c in w["chords"]] for w in words] == [["G"], ["C"]]
+    assert ran[-1] == ("sync.mjs", "--sheet")
+
+
 def test_queue_pulls_a_sheet_edited_on_the_website(monkeypatch, tmp_path):
     import json, subprocess as sp
     monkeypatch.setattr(pipeline, "DATA", tmp_path)
@@ -257,7 +367,7 @@ def test_queue_pulls_a_sheet_edited_on_the_website(monkeypatch, tmp_path):
     monkeypatch.setattr(app_module, "node_script", fake_node)
     assert app_module.serve_queue_once() == "made"
     assert json.loads((tmp_path / vid / "sheet.json").read_text()) == edited
-    assert calls[-2:] == [("sync.mjs", "--sheet", vid), ("queue.mjs", "finish", "q2", "done", vid)]
+    assert calls[-2:] == [("sync.mjs", "--text", vid), ("queue.mjs", "finish", "q2", "done", vid)]
 
 
 def test_cancel_stops_a_running_job_and_frees_the_lock(monkeypatch):

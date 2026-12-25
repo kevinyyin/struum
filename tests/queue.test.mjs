@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { enqueue, claimNext, finish, readQueue } from "../api/_queue.js";
+import { enqueue, enqueuePull, claimNext, finish, readQueue } from "../api/_queue.js";
 
 // In-memory stand-in for Blob get/put with ETags; counts writes (the scarce operation).
 function memory() {
@@ -80,4 +80,50 @@ test("a weak ETag from a compressed read still allows the conditional write", as
   const { loadJson } = await import("../api/_blobjson.js");
   const io = { get: async () => ({ statusCode: 200, stream: new Blob(["[1]"]).stream(), blob: { etag: 'W/"abc123"' } }) };
   assert.deepEqual(await loadJson("x.json", io), { value: [1], etag: '"abc123"' });
+});
+
+test("one waiting pull per song, but an edit made while the Mac is fetching asks for another", async () => {
+  const io = memory(), pulls = () => io.raw().map((x) => `${x.video_id} ${x.status}`);
+  await enqueuePull("abcdefghijk", io);
+  await enqueuePull("abcdefghijk", io);
+  assert.deepEqual(pulls(), ["abcdefghijk waiting"]);
+  await enqueuePull("otherSong01", io);
+  assert.deepEqual(pulls(), ["abcdefghijk waiting", "otherSong01 waiting"]);
+  assert.equal((await claimNext(io)).video_id, "abcdefghijk"); // the Mac may have the older sheet from here on
+  await enqueuePull("abcdefghijk", io);
+  await enqueuePull("abcdefghijk", io);
+  assert.deepEqual(pulls(), ["abcdefghijk making", "otherSong01 waiting", "abcdefghijk waiting"]);
+});
+
+// The store answers, then the connection drops in the middle of the document.
+const brokenOff = () => {
+  let sent = false;
+  return new ReadableStream({ pull(c) { if (sent) c.error(new Error("connection lost")); else { sent = true; c.enqueue(new TextEncoder().encode('[{"id":')); } } });
+};
+
+test("a read that breaks off part-way gives no ETag, so nothing can be saved over the document", async () => {
+  const blobjson = await import("../api/_blobjson.js");
+  let stored = "[1, 2, 3]";
+  const io = {
+    get: async () => ({ statusCode: 200, stream: brokenOff(), blob: { etag: '"abc"' } }),
+    put: async (_path, data, opts) => {
+      if (opts.allowOverwrite === false) throw new Error("This blob already exists");
+      if (opts.ifMatch !== '"abc"') throw new Error("Precondition failed");
+      stored = data;
+    },
+  };
+  const seen = await blobjson.loadJson("x.json", io);
+  assert.deepEqual(seen, { value: null, etag: null });
+  await assert.rejects(blobjson.saveJson("x.json", [], seen.etag, io), blobjson.isConflict);
+  await assert.rejects(blobjson.readJson("x.json", io), /connection lost/);
+  await assert.rejects(enqueue(song, io)); // the queue is not replaced by one holding only the new song
+  assert.equal(stored, "[1, 2, 3]");
+});
+
+test("readJson tells a store that is down from a document that is not there", async () => {
+  const { readJson, loadJson } = await import("../api/_blobjson.js");
+  const down = { get: async () => { throw new Error("store unavailable"); } }, empty = { get: async () => null };
+  await assert.rejects(readJson("x.json", down), /store unavailable/);
+  assert.deepEqual(await loadJson("x.json", down), { value: null, etag: null });
+  assert.deepEqual(await readJson("x.json", empty), { value: null, etag: null });
 });

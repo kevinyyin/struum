@@ -2,7 +2,7 @@
 // website adding a song and the Mac updating one never overwrite each other. Shared by api/queue.js and
 // scripts/queue.mjs. A check that finds nothing writes nothing: uploads are the scarce Blob operation.
 import {randomUUID} from "node:crypto";
-import {blob, isConflict, loadJson, saveJson} from "./_blobjson.js";
+import {blob, isConflict, readJson, saveJson} from "./_blobjson.js";
 
 const QUEUE = "queue.json";
 const KEEP = 24 * 60 * 60 * 1000; // finished entries stay a day so the page can show the result
@@ -10,7 +10,7 @@ const STALE = 30 * 60 * 1000; // a song "making" this long means the Mac stopped
 const open = (x) => x.status === "waiting" || x.status === "making";
 
 async function load(io) {
-  const {value, etag} = await loadJson(QUEUE, io);
+  const {value, etag} = await readJson(QUEUE, io);
   return {items: Array.isArray(value) ? value : [], etag};
 }
 
@@ -40,9 +40,10 @@ export const enqueue = (song, io = blob) => update((items, now) => {
   return {items: [...items, item], result: item};
 }, io);
 
-// A sheet edited on the website: the Mac fetches it and re-makes its .txt/.html. One pending pull per song.
+// A sheet edited on the website: the Mac fetches it and re-makes its .txt/.html. One waiting pull per song; a pull
+// already under way may have fetched the sheet before this edit, so it does not count.
 export const enqueuePull = (videoId, io = blob) => update((items, now) => {
-  if (items.some((x) => open(x) && x.type === "pull" && x.video_id === videoId)) return {result: null};
+  if (items.some((x) => x.status === "waiting" && x.type === "pull" && x.video_id === videoId)) return {result: null};
   return {items: [...items, {id: randomUUID(), type: "pull", video_id: videoId, status: "waiting", at: now, tries: 0}], result: videoId};
 }, io);
 

@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 # --from-env: use the STRUM_PASSCODE you already wrote in .env (no typing here).
 if [ "$1" = "--from-env" ]; then
   pc=$(grep '^STRUM_PASSCODE=' .env | tail -1 | cut -d= -f2-)
+  case "$pc" in \"*\"|\'*\') pc=${pc:1:${#pc}-2} ;; esac  # quotes around the value are not part of it
 else
   read -rsp "New passcode: " pc; echo
   read -rsp "Type it again: " again; echo
@@ -30,8 +31,15 @@ done
 body=$(python3 -c 'import json,sys; print(json.dumps({"passcode": sys.argv[1]}))' "$pc")
 for attempt in 1 2; do
   echo "Redeploying (about half a minute)…"
-  npx --yes vercel@latest deploy --prod --yes > /dev/null 2>&1
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d "$body" https://struum.vercel.app/api/login)
+  if ! out=$(npx --yes vercel@latest deploy --prod --yes 2>&1); then
+    printf '%s\n' "$out" | tail -5
+    echo "The deploy failed, so the live site still uses the old passcode. Fix what it says above, then run: bash scripts/set-passcode.sh --from-env"
+    exit 1
+  fi
+  if ! code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d "$body" https://struum.vercel.app/api/login); then
+    echo "Redeployed, but could not reach https://struum.vercel.app to check it. Try your new passcode there."
+    exit 1
+  fi
   if [ "$code" = 204 ]; then echo "Done. Open https://struum.vercel.app and use your new passcode."; exit 0; fi
   sleep 10
 done

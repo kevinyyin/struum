@@ -2,7 +2,7 @@
 // Shape: [{id, name, songs: [youtube video id, ...]}]. The whole list is saved at once, only if it has not
 // changed since it was read, so two devices never silently overwrite each other.
 import {VID} from "./_auth.js";
-import {blob, isConflict, loadJson, saveJson} from "./_blobjson.js";
+import {blob, isConflict, readJson, saveJson} from "./_blobjson.js";
 
 export const PLAYLISTS = "playlists.json";
 const ID = /^[\w-]{1,40}$/;
@@ -20,8 +20,9 @@ export function cleanPlaylists(x) {
   return out;
 }
 
+// Throws when the store cannot be read, so an outage never looks like having no playlists.
 export async function readPlaylists(io = blob) {
-  const {value, etag} = await loadJson(PLAYLISTS, io);
+  const {value, etag} = await readJson(PLAYLISTS, io);
   return {playlists: cleanPlaylists(value) ?? [], etag};
 }
 

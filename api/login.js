@@ -36,7 +36,7 @@ export async function POST(request) {
     return Response.json({error: "Logins are unavailable right now."}, {status: 503}); // no count, no check
   }
   let body = {};
-  try { body = await request.json(); } catch { /* treated as a wrong passcode */ }
+  try { body = (await request.json()) ?? {}; } catch { /* treated as a wrong passcode */ }
   if (!passcodeOk(body.passcode)) {
     await new Promise((r) => setTimeout(r, 600));
     return Response.json({error: "Wrong passcode."}, {status: 401});

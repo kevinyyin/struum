@@ -32,6 +32,21 @@ def trash(vid: str) -> None:
     os.replace(DATA / vid, dest)
 
 
+def sweep() -> None:
+    """Remove the temp folders of jobs that never got to clean up (the server was stopped, the Mac slept or crashed).
+    A day old: a second server or the command line may be working in a newer one."""
+    for d in DATA.glob("tmp" + "?" * 8):  # tempfile.mkdtemp's names; a video id can look the same
+        try:
+            if not d.is_dir() or time.time() - d.stat().st_mtime < 24 * 60 * 60:
+                continue
+            f = d / "sheet.json"
+            if f.exists() and json.loads(f.read_text(encoding="utf-8")).get("video_id") == d.name:
+                continue
+        except (OSError, ValueError):
+            continue  # can't tell: leave it
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def video_id_from_url(url: str) -> str:
     u = urlparse(url.strip())
     host = (u.hostname or "").removeprefix("www.").removeprefix("m.")
@@ -58,11 +73,11 @@ def pick_video(candidates: list[dict], duration: float | None) -> dict:
 def parse_lrc(text: str) -> list[dict]:
     lines = []
     for line in text.splitlines():
-        m = re.match(r"\[(\d+):(\d+(?:\.\d+)?)\](.*)", line)
+        m = re.match(r"((?:\[\d+:\d+(?:\.\d+)?\]\s*)+)(.*)", line)  # a repeated line has one stamp for each time it is sung
         # Title and credit lines before the first lyric would soak up the intro's chords.
-        if m and m[3].strip() and (lines or not LRC_HEADER.search(m[3].strip())):
-            lines.append({"start": int(m[1]) * 60 + float(m[2]), "text": m[3].strip()})
-    return lines
+        if m and m[2].strip() and (lines or not LRC_HEADER.search(m[2].strip())):
+            lines += [{"start": int(a) * 60 + float(b), "text": m[2].strip()} for a, b in re.findall(r"\[(\d+):([\d.]+)\]", m[1])]
+    return sorted(lines, key=lambda l: l["start"])
 
 
 def join_letters(words: list[dict], text: str) -> list[dict]:
@@ -219,6 +234,7 @@ def word_times(vocals: Path, lines: list[dict] | None) -> tuple[list[dict], str]
         shift = lyric_offset([l["start"] for l in lines], np.log10((frames ** 2).mean(axis=1) + 1e-6), 100)
         print(f"lyrics offset {shift:+.2f} s", file=sys.stderr)
         lines = [{**l, "start": max(0.0, l["start"] + shift)} for l in lines]
+        lines = [l for l in lines if l["start"] < end]  # the lyrics may be of a slightly longer recording
         nexts = [l["start"] for l in lines[1:]] + [end]
         segments = [{"text": l["text"], "start": l["start"], "end": e} for l, e in zip(lines, nexts)]
     if language in DEFAULT_ALIGN_MODELS_TORCH or language in DEFAULT_ALIGN_MODELS_HF:

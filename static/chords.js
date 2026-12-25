@@ -4,6 +4,35 @@ const MIXED = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const idx = (n) => { const i = SHARP.indexOf(n); return i < 0 ? FLAT.indexOf(n) : i; };
 // A chord name someone may type: root, a short quality, optional bass. Shared with api/_edit.js.
 export const CHORD = /^[A-G][#b]?[A-Za-z0-9#b()+]{0,8}(\/[A-G][#b]?)?$/;
+
+// The times of a slot's chords (a word, or a chord-only row) after an edit; shared with api/_edit.js.
+// The cheapest way from the old names to the new ones decides which chords stay or are renamed: those keep their
+// time. Added ones spread out between the times around them, so the slot stays in time order.
+export function retime(old, names, start, end) {
+  const n = names.length;
+  // cost[i][j]: fewest changes from old[i...] to names[j...]; a rename is preferred over a removal and an addition
+  const cost = Array.from({length: old.length + 1}, (_, i) => Array.from({length: n + 1}, (_, j) => old.length - i + n - j));
+  const rename = (i, j) => cost[i + 1][j + 1] + (old[i].name === names[j] ? 0 : 1);
+  for (let i = old.length - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) cost[i][j] = Math.min(rename(i, j), cost[i + 1][j] + 1, cost[i][j + 1] + 1);
+  }
+  const times = Array(n).fill(null);
+  for (let i = 0, j = 0; i < old.length && j < n;) {
+    if (cost[i][j] === rename(i, j)) times[j++] = old[i++].time;
+    else if (cost[i][j] === cost[i + 1][j] + 1) i++;
+    else j++;
+  }
+  for (let i = 0; i < n; i++) {
+    if (times[i] !== null) continue;
+    const from = i ? times[i - 1] : start;
+    let j = i + 1;
+    while (j < n && (times[j] === null || times[j] <= from)) j++; // no room before that chord: it moves later too
+    const step = (Math.max(from, times[j] ?? end) - from) / (j - i + (i ? 1 : 0));
+    for (let k = i; k < j; k++) times[k] = from + step * (k - i + (i ? 1 : 0));
+    i = j - 1;
+  }
+  return names.map((name, i) => ({name, time: times[i]}));
+}
 // root, quality suffix (may be unknown), optional bass
 const PARSE = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/;
 

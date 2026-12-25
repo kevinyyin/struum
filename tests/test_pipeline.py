@@ -206,3 +206,92 @@ def test_fetch_lyrics_skips_records_without_a_duration(monkeypatch):
     real = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     assert pipeline.fetch_lyrics("A", "T", 200.0) is None
+
+
+def test_parse_lrc_repeats_a_line_with_several_stamps():
+    text = "[00:10.00][01:20.00]chorus\n[00:30.00]verse one\n[00:50.5]verse two\n[01:40.00][02:00.00][02:20.00]la la\n"
+    assert [(l["start"], l["text"]) for l in pipeline.parse_lrc(text)] == [
+        (10.0, "chorus"), (30.0, "verse one"), (50.5, "verse two"), (80.0, "chorus"),
+        (100.0, "la la"), (120.0, "la la"), (140.0, "la la")]
+
+
+def test_parse_lrc_drops_leading_credits_that_have_several_stamps():
+    text = "[00:00.10][00:01.00]周杰伦 - 晴天\n[00:02.00][00:03.00]词：周杰伦\n[00:29.00][01:29.00]故事的小黄花\n[01:00.00]他说：再见\n"
+    assert [(l["start"], l["text"]) for l in pipeline.parse_lrc(text)] == [
+        (29.0, "故事的小黄花"), (60.0, "他说：再见"), (89.0, "故事的小黄花")]
+
+
+def fake_whisper(monkeypatch, seconds, align=None):
+    """whisperx (not installed for the tests) on silent audio of this length. align(segments): its alignment, if any."""
+    import sys, types
+    import numpy as np
+    whisperx, alignment, audio = (types.ModuleType(n) for n in ("whisperx", "whisperx.alignment", "whisperx.audio"))
+    audio.SAMPLE_RATE = 16000
+    alignment.DEFAULT_ALIGN_MODELS_TORCH, alignment.DEFAULT_ALIGN_MODELS_HF = ({"en": "x"} if align else {}), {}
+    whisperx.load_audio = lambda path: np.zeros(int(seconds * 16000), dtype=np.float32)
+    whisperx.load_model = lambda *a, **kw: types.SimpleNamespace(detect_language=lambda a: "en")
+    whisperx.load_align_model = lambda *a, **kw: (None, None)
+    whisperx.align = lambda segments, *a, **kw: {"segments": align(segments)}
+    whisperx.alignment, whisperx.audio = alignment, audio
+    for m in (whisperx, alignment, audio):
+        monkeypatch.setitem(sys.modules, m.__name__, m)
+
+
+LINES = [{"start": 2.0, "text": "one two"}, {"start": 6.0, "text": "three four"}, {"start": 12.0, "text": "never sung"},
+         {"start": 15.0, "text": "nor this"}]
+sung = lambda out: [" ".join(w["text"] for w in l["words"]) for l in out]
+
+
+@pytest.mark.parametrize("align", [
+    None,  # no model for the language: times are spread over each line
+    lambda segments: [{**s, "words": [{"word": w} for w in s["text"].split()]} for s in segments]],  # no word was placed
+    ids=["not aligned", "words without times"])
+def test_lines_after_the_end_of_the_audio_are_left_out(monkeypatch, tmp_path, align):
+    fake_whisper(monkeypatch, 10, align)
+    monkeypatch.setattr(pipeline, "lyric_offset", lambda *a: 0.0)  # silence says nothing about the offset
+    out, language = pipeline.word_times(tmp_path / "vocals.wav", LINES)
+    assert language == "en" and sung(out) == ["one two", "three four"]
+    assert all(l["start"] <= l["end"] and all(w["start"] <= w["end"] for w in l["words"]) for l in out)
+    assert pipeline.word_times(tmp_path / "vocals.wav", LINES[2:])[0] == []
+
+
+def test_lines_pushed_past_the_end_by_the_offset_are_left_out(monkeypatch, tmp_path):
+    fake_whisper(monkeypatch, 10)
+    monkeypatch.setattr(pipeline, "lyric_offset", lambda *a: 4.5)
+    out, _ = pipeline.word_times(tmp_path / "vocals.wav", LINES)
+    assert sung(out) == ["one two"]
+    assert out[0]["start"] == pytest.approx(6.5) and out[0]["end"] >= out[0]["start"]
+
+
+def test_sweep_removes_only_the_leftovers_of_old_jobs(monkeypatch, tmp_path):
+    import json, os, tempfile, time
+    from pathlib import Path
+    monkeypatch.setattr(pipeline, "DATA", tmp_path)
+    job = lambda: Path(tempfile.mkdtemp(dir=tmp_path))
+
+    def folder(path, days, video_id=None):
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "audio.mp3").write_bytes(b"x")
+        if video_id:
+            (path / "sheet.json").write_text(json.dumps({"video_id": video_id}))
+        for f in (*path.iterdir(), path):
+            os.utime(f, (time.time() - days * 86400,) * 2)
+        return path
+
+    stopped = folder(job(), 2)
+    nearly_done = folder(job(), 2, VID)  # stopped before it was moved into place
+    kept = [folder(job(), 0.9), folder(tmp_path / VID, 400, VID), folder(tmp_path / "tmpabcd1234", 400, "tmpabcd1234"),  # a real video id
+            folder(tmp_path / "trash" / VID, 400, VID), folder(tmp_path / "trash" / "tmpabcd9999", 400)]
+    os.utime(tmp_path / "trash", (time.time() - 400 * 86400,) * 2)
+    (tmp_path / "playlists.json").write_text("[]")
+    os.utime(tmp_path / "playlists.json", (0, 0))
+    pipeline.sweep()
+    assert not stopped.exists() and not nearly_done.exists()
+    assert all((d / "audio.mp3").exists() for d in kept)
+    assert (tmp_path / "playlists.json").exists()
+
+
+def test_sweep_without_a_data_folder_does_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    pipeline.sweep()
+    assert not (tmp_path / "data").exists()
