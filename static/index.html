@@ -68,7 +68,7 @@
         <button type="button" class="ico" id="more" aria-label="More" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="more-msg" role="status"></span></button>
         <div class="menu" id="more-menu" role="menu" hidden>
           <button type="button" class="opt" role="menuitem" id="edit-chords">Edit chords</button>
-          <button type="button" class="opt" role="menuitem" id="add-pl" aria-haspopup="true">Add to playlist</button>
+          <button type="button" class="opt" role="menuitem" id="add-pl" aria-haspopup="dialog">Add to playlist</button>
           <a class="opt" role="menuitem" href="#/tuner">Tune the guitar</a>
           <button type="button" class="opt" role="menuitem" id="pick-theme" aria-haspopup="dialog">Theme</button>
           <a class="opt" role="menuitem" id="save-txt" download>Save as text</a>
@@ -76,7 +76,7 @@
           <button type="button" class="opt local" role="menuitem" id="remake">Make again</button>
           <button type="button" class="opt local" role="menuitem" id="delete-song">Delete song</button>
         </div>
-        <div class="menu" id="pl-menu" role="menu" hidden></div>
+        <div class="menu" id="pl-menu" role="dialog" aria-label="Add to playlist" hidden></div>
         <div class="menu look" id="theme-menu" role="dialog" aria-label="Theme" hidden></div>
       </div>
       <nav class="context" id="pl-context" aria-label="Playlist" hidden></nav>
@@ -100,8 +100,8 @@
           <button type="button" role="tab" id="tab-chords" aria-selected="true" aria-controls="panel-chords">Chords</button>
           <button type="button" role="tab" id="tab-strum" aria-selected="false" aria-controls="panel-strum">Strumming</button>
         </div>
-        <div id="panel-chords" role="tabpanel" aria-labelledby="tab-chords" class="shapes"></div>
-        <div id="panel-strum" role="tabpanel" aria-labelledby="tab-strum" class="strum" hidden></div>
+        <div id="panel-chords" role="tabpanel" tabindex="0" aria-labelledby="tab-chords" class="shapes"></div>
+        <div id="panel-strum" role="tabpanel" tabindex="0" aria-labelledby="tab-strum" class="strum" hidden></div>
       </div>
       <div id="sheet" class="sheet"></div>
     </div>

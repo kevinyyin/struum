@@ -92,8 +92,11 @@ QUEUE_EVERY, QUEUE_SOON, QUEUE_PER_DAY = 180, 15, 200
 
 
 def node_script(*args: str, timeout: int = 120, stdin: str | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run([shutil.which("node") or "node", str(ROOT / "scripts" / args[0]), *args[1:]],
-                          cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=stdin)
+    cmd = [shutil.which("node") or "node", str(ROOT / "scripts" / args[0]), *args[1:]]
+    try:
+        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=stdin)
+    except subprocess.TimeoutExpired:  # a slow network is one more way to fail, not a crash
+        return subprocess.CompletedProcess(cmd, 124, "", f"{args[0]} took longer than {timeout} s")
 
 
 def serve_queue_once() -> str:
@@ -112,9 +115,9 @@ def serve_queue_once() -> str:
             pulled = node_script("edit.mjs", "pull", item["video_id"], timeout=60)
             if pulled.returncode == 0 and (pipeline.DATA / item["video_id"]).is_dir():
                 save_sheet(json.loads(pulled.stdout))
-                synced = node_script("sync.mjs", "--sheet", item["video_id"])
-                if synced.returncode != 0:  # the website already has the edit; only its .txt/.html stay old
-                    log.warning("edit sync: %s", synced.stderr.strip()[-300:])
+                text = node_script("sync.mjs", "--text", item["video_id"])  # the website has the newest sheet.json already
+                if text.returncode != 0:
+                    log.warning("pull sync: %s", text.stderr.strip()[-300:])
                 node_script("queue.mjs", "finish", item["id"], "done", item["video_id"])
             else:
                 node_script("queue.mjs", "finish", item["id"], "failed", "Could not fetch the edited sheet.")
@@ -122,12 +125,13 @@ def serve_queue_once() -> str:
         log.info("making %s - %s for the website", item["artist"], item["title"])
         sheet, error = make({k: item[k] for k in ("artist", "title", "duration", "art") if item.get(k)}, lambda i, name: None)
         if sheet:
-            synced = node_script("sync.mjs", sheet["video_id"], timeout=900)  # uploaded before the website hears "done"
-            if synced.returncode != 0:
-                log.warning("queue sync: %s", synced.stderr.strip()[-300:])
-                error = "It's on your Mac, but it could not be uploaded."
-        if sheet and not error:
-            node_script("queue.mjs", "finish", item["id"], "done", sheet["video_id"])
+            up = node_script("sync.mjs", sheet["video_id"], timeout=900)  # uploaded before the website hears "done"
+            if up.returncode == 0:
+                node_script("queue.mjs", "finish", item["id"], "done", sheet["video_id"])
+            else:
+                log.warning("song made, not uploaded: %s", up.stderr.strip()[-300:])
+                node_script("queue.mjs", "finish", item["id"], "failed",
+                            "The song is made and on your Mac, but its upload failed. It uploads with the next song you make.")
         else:
             node_script("queue.mjs", "finish", item["id"], "failed", error)
         return "made"
@@ -199,6 +203,11 @@ def start(request: dict, video_id: str | None = None) -> dict:
 @app.post("/api/songs")
 def create(body: ByUrl | ByTitle):
     request = body.model_dump(exclude_unset=True)
+    if "url" in request:
+        try:
+            pipeline.video_id_from_url(request["url"])
+        except pipeline.PipelineError as e:  # said before a job starts, so the page can stay where the link goes
+            raise HTTPException(422, str(e)) from None
     if not ART.fullmatch(request.get("art", "")):
         request.pop("art", None)  # only Spotify's image host: anything else falls back to the video thumbnail
     return start(request)
@@ -287,7 +296,7 @@ def delete(video_id: str):
             put = node_script("playlists.mjs", "put", lists["etag"] or "-", timeout=30, stdin=json.dumps(kept))
             if put.returncode != 0:
                 log.warning("delete: playlists not updated: %s", put.stderr.strip()[-300:])
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, KeyError, TypeError):
         log.exception("delete: playlists not updated")
     sync()  # the website's library index is rewritten without the song; its files stay in the Blob store
     return {"trashed": f"data/trash/{video_id}"}
@@ -297,7 +306,14 @@ def delete(video_id: str):
 @app.put("/api/songs/{video_id}/chords")
 def edit_chords(video_id: str, body: ChordEdits):
     f = saved(video_id)
-    out = node_script("edit.mjs", "apply", stdin=json.dumps({"sheet": json.loads(f.read_text(encoding="utf-8")), "ops": body.ops}))
+    mine = json.loads(f.read_text(encoding="utf-8"))
+    if os.environ.get("BLOB_READ_WRITE_TOKEN"):  # an edit made on the website may still be on its way here: never upload over it
+        pulled = node_script("edit.mjs", "pull", video_id, timeout=20)
+        theirs = json.loads(pulled.stdout) if pulled.returncode == 0 else {}
+        if (theirs.get("edited") or 0) > (mine.get("edited") or 0):
+            save_sheet(theirs)
+            raise HTTPException(409, "This sheet was changed on the website. Reload and try again.")
+    out = node_script("edit.mjs", "apply", stdin=json.dumps({"sheet": mine, "ops": body.ops}))
     if out.returncode == 2:
         raise HTTPException(422, out.stderr.strip() or "Those chords don't look right.")
     if out.returncode != 0:
@@ -347,5 +363,6 @@ def index():
 
 
 pipeline.DATA.mkdir(exist_ok=True)
+pipeline.sweep()
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/data", StaticFiles(directory=pipeline.DATA), name="data")

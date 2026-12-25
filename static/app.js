@@ -1,4 +1,4 @@
-import {SHARP, CHORD, transpose, spelling, suggestCapo, findFingering, diagramSvg} from "/static/chords.js";
+import {SHARP, CHORD, transpose, spelling, retime, suggestCapo, findFingering, diagramSvg} from "/static/chords.js";
 import {tidy} from "/static/tidy.js";
 import {listen, STRINGS, IN_TUNE} from "/static/tuner.js";
 import {THEMES, themeId, swatch, constellation, paintTheme} from "/static/themes.js";
@@ -72,7 +72,7 @@ async function loadQueue() {
   if (canMake || locked) return;
   try {
     const r = await fetch("/api/queue");
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(r.status);
     const before = new Set(queue.filter(pending).map((x) => x.id));
     queue = (await r.json()).filter((x) => x.type !== "pull"); // a pull is an edited sheet on its way to the Mac, not a song
     const finished = queue.filter((x) => x.status === "done" && before.has(x.id));
@@ -126,15 +126,20 @@ export function findSong(title, artist) {
 
 // Spotify names a cover's size in its address: songs keep the 640 px one, lists only need the 300 px one.
 const smallArt = (url) => url.replace("/ab67616d0000b273", "/ab67616d00001e02");
-const coverImg = (id, big = false) => {
-  const img = el("img"), art = songById(id)?.art;
+function picture(src) {
+  const img = el("img");
   img.alt = "";
   img.loading = "lazy"; // before src: pages that are not showing load nothing
-  img.src = (big ? art : art && smallArt(art)) || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`; // a Spotify pick keeps its cover
-  img.onerror = () => { img.removeAttribute("src"); };
+  if (src) img.src = src;
+  img.onerror = () => { img.removeAttribute("src"); }; // the plain tile behind it shows instead
   return img;
+}
+export const tile = (...pictures) => { const box = el("span", "fld"); box.append(...pictures.map((src) => picture(src))); return box; };
+const coverOf = (id, big = false) => {
+  const art = songById(id)?.art; // a Spotify pick keeps its cover
+  return (big ? art : art && smallArt(art)) || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
 };
-const thumb = (id, big) => { const box = el("span", "fld"); box.append(coverImg(id, big)); return box; };
+const thumb = (id, big) => tile(coverOf(id, big));
 
 // A song's second line in lists: the artist, and the capo you use if any.
 const who = (s) => { const [capo] = tuningOf(s.video_id); return (tidy(s.title, s.artist).artist || "YouTube") + (capo ? ` · Capo ${capo}` : ""); };
@@ -157,9 +162,7 @@ function makingRows() {
   const row = (tag, title, note, art, busy) => {
     const a = el(tag, "item"), text = el("div");
     text.append(el("b", "", title), el("span", "who", note));
-    const pic = el("span", "fld");
-    if (art) { const img = el("img"); img.alt = ""; img.src = art; pic.append(img); }
-    a.append(pic, text);
+    a.append(art ? tile(art) : tile(), text);
     if (busy) a.append(el("i", "dot busy"));
     return a;
   };
@@ -208,7 +211,8 @@ function drawSongs() {
     li.append(a);
     list.prepend(li);
   }
-  if (!library.length && !$("making").childElementCount) {
+  if (!library.length && libraryFailed) list.append(el("li", "empty", "Could not load your songs. Reload to try again."));
+  else if (!library.length && !$("making").childElementCount) {
     const li = el("li", "empty", "No songs yet. Paste a YouTube link or pick a song from Spotify, and its chord sheet shows up here.");
     const go = link("#/add", "Add a song");
     go.className = "pill ink big";
@@ -256,12 +260,15 @@ $("songs-view").onclick = () => {
 };
 $("pick-theme").onclick = () => { $("theme-menu").replaceChildren(themeChoices()); openMenu("theme-menu"); };
 
+let libraryFailed = false;
 async function loadLibrary() {
   try {
     const r = await fetch("/api/library");
     locked = r.status === 401;
+    if (!r.ok && !locked) throw new Error(r.status);
     if (r.ok) library = await r.json();
-  } catch { /* keep the last list */ }
+    libraryFailed = false;
+  } catch { libraryFailed = true; } // and keep the last list
   document.body.classList.toggle("locked", locked);
   await config; // hosted or local is known before anything shows
   document.body.classList.remove("booting");
@@ -342,8 +349,8 @@ async function createPlaylist(name, songs = []) {
 
 // A playlist is a strip of its first songs' covers.
 function strip(p) {
-  const box = el("span", "fld strip");
-  box.append(...listSongs(p).slice(0, 6).map((id) => coverImg(id)));
+  const box = tile(...listSongs(p).slice(0, 6).map((id) => coverOf(id)));
+  box.classList.add("strip");
   return box;
 }
 
@@ -489,7 +496,7 @@ function drawContext() {
   if (held === current.sheet.video_id) {
     const go = el("button", "pill ink", capoFirst());
     go.type = "button";
-    go.onclick = () => audio.play();
+    go.onclick = play;
     box.append(go);
   }
 }
@@ -502,7 +509,7 @@ function drawMenu() {
   menu.replaceChildren(...playlists.map((p) => {
     const b = el("button", "opt");
     b.type = "button";
-    b.setAttribute("role", "menuitemcheckbox");
+    b.setAttribute("role", "checkbox");
     const on = p.songs.includes(id);
     b.setAttribute("aria-checked", String(on));
     const box = el("span", "check");
@@ -576,7 +583,7 @@ $("delete-song").onclick = async () => {
 };
 document.addEventListener("keydown", (e) => {
   const open = e.key === "Escape" && openedMenu();
-  if (open) { closeMenu(); $(MENUS[open]).focus(); }
+  if (open) { e.preventDefault(); closeMenu(); $(MENUS[open]).focus(); } // prevented: the chord editor leaves this Escape alone
 });
 
 /* ---------- tuner ---------- */
@@ -644,6 +651,7 @@ $("tn-start").onclick = async () => {
 
 // While editing, the sheet is drawn from a working copy; nothing is saved until Save sends the changed slots.
 let editing = null; // {rows, sel: {r, w, i} | null}
+let sending = null; // the edit whose Save is on its way to the server
 const slotChords = (rows, r, w) => (w === null ? rows[r].chords : rows[r].words[w].chords);
 const slotKey = (r, w) => `${r}:${w ?? "-"}`;
 
@@ -661,6 +669,7 @@ function changedSlots() {
 }
 
 function startEditing() {
+  if (sending) return setError("Your last chord changes are still being saved. Try again in a moment.");
   editing = {rows: structuredClone(current.sheet.rows), sel: null};
   hideChord();
   audio.pause();
@@ -674,7 +683,11 @@ function stopEditing() {
   editing = null;
   document.body.classList.remove("editing-chords");
   $("editbar").hidden = true;
-  $("player").hidden = false;
+  $("player").hidden = view !== "song";
+  redrawSheet();
+}
+
+function redrawSheet() {
   drawRows(current.sheet.rows);
   refresh();
   buildTrack();
@@ -696,6 +709,7 @@ function redrawEditing() {
 }
 
 function selectSlot(r, w, i) {
+  if (sending) return; // what is being saved must stay as it is
   editing.sel = {r, w, i};
   redrawEditing();
   const c = slotChords(editing.rows, r, w)[i];
@@ -714,9 +728,9 @@ function selectSlot(r, w, i) {
 
 function setSlot(names) {
   const {r, w} = editing.sel;
-  const holder = w === null ? editing.rows[r] : editing.rows[r].words[w];
-  const start = holder.start ?? editing.rows[r].start; // shown while editing only; the server sets the saved times
-  holder.chords = names.map((name, k) => ({name, time: holder.chords[k]?.time ?? start}));
+  const row = editing.rows[r], holder = w === null ? row : row.words[w];
+  // shown while editing only; the server sets the saved times, in the same way
+  holder.chords = retime(holder.chords, names, holder.start ?? row.start, (w === null ? null : row.words[w + 1]?.start) ?? row.end);
   editing.sel = null;
   redrawEditing();
 }
@@ -742,35 +756,48 @@ $("edit-chords").onclick = () => (editing ? null : startEditing());
 $("eb-play").onclick = () => {
   if (!audio.paused) return audio.pause();
   if (editing?.sel) audio.currentTime = rowStart(editing.sel.r);
-  audio.play();
+  play();
 };
 // Cancel, Escape, leaving the page and reloading all ask first when there are chord changes to lose.
-const unsaved = () => (editing ? changedSlots().size : 0);
+const unsaved = () => (editing && !sending ? changedSlots().size : 0); // on their way to the server: nothing to lose by leaving the song
 const mayDiscard = (ask) => { const n = unsaved(); return !n || confirm(`${ask} ${n} chord ${n === 1 ? "change" : "changes"}?`); };
-const cancelEditing = () => { if (mayDiscard("Discard")) stopEditing(); };
-window.addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
+const cancelEditing = () => { if (!sending && mayDiscard("Discard")) stopEditing(); };
+window.addEventListener("beforeunload", (e) => { if (sending || unsaved()) e.preventDefault(); });
 $("eb-cancel").onclick = cancelEditing;
 $("eb-save").onclick = async () => {
   const ops = [...changedSlots().values()].map(({r, w, names}) => ({row: r, word: w, names}));
   if (!ops.length) return stopEditing();
-  const id = current.sheet.video_id;
-  let res = null;
+  if (sending) return;
+  setError("");
+  const id = current.sheet.video_id, title = $("title").textContent, edit = editing;
+  const busy = (on) => {
+    sending = on ? edit : null;
+    $("eb-save").disabled = $("eb-cancel").disabled = on;
+    $("eb-save").textContent = on ? "Saving…" : "Save";
+  };
+  busy(true);
+  let res = null, saved = null;
   try {
     res = await fetch(`/api/songs/${id}/chords`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ops})});
+    if (res.ok) saved = await res.json();
   } catch { /* reported below */ }
-  if (!res?.ok) {
-    const body = await res?.json().catch(() => ({}));
-    return setError(body?.error || body?.detail || "Could not save your chords.");
+  const body = saved ? null : await res?.json().catch(() => null);
+  busy(false);
+  if (!saved) {
+    const why = body?.error || body?.detail || "Could not save your chords.";
+    return setError(editing === edit ? why : `The chord changes to “${title}” were not saved. ${why}`);
   }
-  const saved = await res.json();
   sheets.set(id, saved);
+  if (current.sheet?.video_id !== id) return; // you opened another song meanwhile
+  if (loop && saved.rows.length !== current.sheet.rows.length) loop = null; // a row went away: its lines are numbered anew
   current.sheet = saved;
+  if (editing !== edit) return redrawSheet(); // you left the song page and the edit with it
   stopEditing();
   $("more-msg").textContent = "Saved";
   setTimeout(() => { $("more-msg").textContent = ""; }, 2000);
 };
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !editing) return;
+  if (e.key !== "Escape" || !editing || e.defaultPrevented) return;
   if (editing.sel) { editing.sel = null; redrawEditing(); } else cancelEditing();
 });
 
@@ -952,13 +979,14 @@ function refresh() {
 }
 
 // Chord pills hang over the words after them (width-0 slot), so a long chord never splits a word.
-// Only where two pills would touch is the later word pushed right. Needs layout, so it runs while visible.
+// Only where two pills would touch is the later word pushed right, and pills that would hang over the edge of the page
+// move left as far as there is room. Needs layout, so it runs while visible.
 function settle() {
   if (view !== "song") return;
   for (const row of rowEls) {
     if (row.classList.contains("inst") || row.classList.contains("bare")) continue;
-    const words = [...row.children];
-    for (const w of words) w.style.marginLeft = "";
+    const words = [...row.children], edge = row.getBoundingClientRect().right - 6;
+    for (const w of words) w.style.marginLeft = w.firstElementChild.style.marginLeft = "";
     let lastRight = -Infinity, lastTop = null;
     for (const w of words) {
       const pills = w.firstElementChild;
@@ -970,6 +998,8 @@ function settle() {
         w.style.marginLeft = `${lastRight + 4 - box.left}px`;
         box = first.getBoundingClientRect();
       }
+      const over = last.getBoundingClientRect().right - edge;
+      if (over > 0) pills.style.marginLeft = `${-Math.min(over, Math.max(box.left - Math.max(lastRight + 4, 0), 0))}px`;
       lastTop = box.top;
       lastRight = last.getBoundingClientRect().right;
     }
@@ -983,12 +1013,12 @@ document.fonts?.ready.then(() => settle());
 function setLarge(on) {
   document.body.classList.toggle("large-sheet", on);
   $("large").setAttribute("aria-pressed", String(on));
-  store.set("strum_large", on ? "1" : "0");
+  store.set("strum_big", on ? "1" : "0"); // not "strum_large": the first play used to set that one by itself
   settle();
   if (activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center"}); // keep your place
 }
 $("large").onclick = () => setLarge(!document.body.classList.contains("large-sheet"));
-if (store.get("strum_large") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
+if (store.get("strum_big") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
 
 const bump = (key, d, lo, hi) => () => { ctl[key] = clamp(ctl[key] + d, lo, hi); refresh(); };
 $("capo-down").onclick = bump("capo", -1, 0, 7);
@@ -1106,21 +1136,21 @@ function drawRows(data) {
       row.words.forEach((w, k) => {
         const next = row.words[k + 1];
         const span = el("span", "w");
-        const top = el("span", "c");
+        const top = el("span", "c"), text = editing ? el("span", "", w.text) : w.text;
         w.chords.forEach((c, n) => top.append(chordFor(c, i, k, n)));
         if (editing) { // tap a word, or press Enter on it: add a chord there
           span.onclick = () => selectSlot(i, k, w.chords.length);
-          span.tabIndex = 0;
-          span.setAttribute("role", "button");
-          span.onkeydown = (e) => { if (e.key === "Enter" && e.target === span) { e.preventDefault(); selectSlot(i, k, w.chords.length); } };
+          text.tabIndex = 0;
+          text.setAttribute("role", "button");
+          text.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); selectSlot(i, k, w.chords.length); } };
         }
-        span.append(top, w.text);
+        span.append(top, text);
         if (next && CJK.test(w.text.slice(-1)) && CJK.test(next.text[0])) span.classList.add("join");
         div.append(span);
       });
     }
     div.tabIndex = editing ? -1 : 0; // while editing, the chords and words are the stops
-    div.setAttribute("role", "button");
+    div.setAttribute("role", "group"); // not a button: its chords are buttons, and a button cannot hold others
     div.addEventListener("click", (e) => rowAction(i, e.shiftKey));
     div.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); rowAction(i, e.shiftKey); } // Space stays play/pause
@@ -1189,7 +1219,12 @@ $("loop").onclick = () => {
   if (loop) { loop = null; drawLoop(); } else setLoop(Math.max(activeRow, 0), Math.max(activeRow, 0));
 };
 
-$("play").onclick = () => (audio.paused ? audio.play() : audio.pause());
+const NO_AUDIO = "Could not load this song's audio. Reload the page to try again.";
+function play() {
+  if (audio.error) freshAudio(); // it failed earlier: another go before giving up
+  audio.play().catch((e) => { if (e.name === "NotSupportedError") setError(NO_AUDIO); });
+}
+$("play").onclick = () => (audio.paused ? play() : audio.pause());
 let ticking = false;
 const showPlaying = (on) => {
   for (const b of [$("play"), $("eb-play"), $("st-play")]) { b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Pause" : "Play"); }
@@ -1205,11 +1240,10 @@ audio.addEventListener("play", () => {
   stayAwake();
   if (!ticking) { ticking = true; tick(); }
   if (held) { held = null; drawContext(); }
-  if (store.get("strum_large") === null) setLarge(true); // never chosen: the first play turns the large sheet on
 });
 // 2. a loop that runs to the end of the song starts over instead of stopping
 audio.addEventListener("ended", () => {
-  if (loop) { audio.currentTime = rowStart(loop.from); audio.play(); return; }
+  if (loop) { audio.currentTime = rowStart(loop.from); play(); return; }
   if (editing) return; // a playlist does not move on in the middle of an edit
   const next = neighbor(1); // a playlist moves on to its next song
   if (!next) return;
@@ -1222,13 +1256,23 @@ audio.addEventListener("ended", () => {
   route();
 });
 // 6. hosted audio is a signed link that expires: on an error, fetch a fresh one once and resume
-let audioRetry = 0;
-audio.addEventListener("error", () => {
-  if (!current.sheet || Date.now() - audioRetry < 30000) return;
-  audioRetry = Date.now();
-  const t = audio.currentTime, playing = !audio.paused || $("play").classList.contains("on");
-  audio.src = `/data/${current.sheet.video_id}/audio.mp3?fresh=${audioRetry}`;
+let audioRetry = {id: null, at: 0};
+function freshAudio() {
+  const t = audio.currentTime;
+  audioRetry = {id: current.sheet.video_id, at: Date.now()};
+  audio.src = `/data/${audioRetry.id}/audio.mp3?fresh=${audioRetry.at}`;
   audio.currentTime = t;
+}
+audio.addEventListener("error", () => {
+  if (!current.sheet) return;
+  const playing = !audio.paused || $("play").classList.contains("on");
+  if (audioRetry.id === current.sheet.video_id && Date.now() - audioRetry.at < 30000) {
+    audio.pause(); // a failed load leaves it "playing", and the next press would only pause it
+    showPlaying(false);
+    if (view === "song") setError(NO_AUDIO);
+    return;
+  }
+  freshAudio();
   if (playing) audio.play().catch(() => {});
 });
 audio.addEventListener("pause", () => showPlaying(false));
@@ -1364,7 +1408,7 @@ $("star").onclick = openStars;
 // Space works on a focused pill or link too (Enter still presses those); only typing and the menu keep it.
 // While editing chords the player is hidden: only Space acts, through the edit bar's play button.
 const songKey = (e) => view === "song" && current.sheet && !editing && !e.metaKey && !e.ctrlKey && !e.altKey
-  && !e.target.closest("input:not([type=range]), [role=menu]");
+  && !e.target.closest("input:not([type=range]), .menu");
 document.addEventListener("keydown", (e) => {
   // while editing, only Space acts (the edit bar's play button), and not on the bar's own controls
   if (editing && view === "song" && e.key === " " && !e.target.closest("input, button, a")) { e.preventDefault(); $("eb-play").click(); }
@@ -1377,6 +1421,7 @@ document.addEventListener("keydown", (e) => {
   if ("-=+".includes(e.key)) $(e.key === "-" ? "capo-down" : "capo-up").click();
   const d = {ArrowLeft: -1, ArrowRight: 1}[e.key];
   if (!d || e.target.closest("[role=slider], [type=range]")) return; // on the bar the arrows seek by seconds
+  if (e.target.id === "panel-chords" && e.target.scrollWidth > e.target.clientWidth) return; // and on the strip of diagrams they scroll it
   e.preventDefault();
   const n = rows().length - 1, cur = Math.max(activeRow, 0);
   if (e.shiftKey) {
@@ -1437,13 +1482,13 @@ export async function startSong(body, label = {}, path = "/api/songs") {
   if (!canMake) return setError("New songs are made by the app on your Mac; they show up here after it syncs.");
   if (job) return setError("One song at a time: wait for the current one to finish.");
   const done = work({title: label.title || "Making your sheet", by: label.by || "", art: /^https:\/\/[\w.-]+\.scdn\.co\/[^"'()\\\s]*$/.test(label.art || "") ? label.art : ""},
-    () => post(body, path));
+    () => post(body, path), location.hash);
   location.hash = "#/job";
   return done;
 }
 
-// getId resolves to the running job's id, or to nothing when it could not start.
-async function work(label, getId) {
+// getId resolves to the running job's id, or to nothing when it could not start: then the page goes back to `from`.
+async function work(label, getId, from = "#/add") {
   job = {...label, step: 0, steps: 5, name: "Starting"};
   setBusy(true);
   drawJob();
@@ -1456,7 +1501,7 @@ async function work(label, getId) {
     await follow(id);
   } finally {
     store.set("strum_job", "null");
-    const back = job && !job.id ? "#/add" : "#/"; // never started, such as a bad link: back to where the link goes
+    const back = job && !job.id ? from : "#/"; // never started, such as a bad link: back to where you asked for it
     job = null;
     setBusy(false);
     drawLibrary();
@@ -1473,7 +1518,7 @@ async function post(body, path) {
   }
   if (res.ok) return (await res.json()).id;
   setError(res.status === 409 ? "Another song is still processing. Try again when it finishes."
-    : res.status === 422 ? "That does not look like a YouTube link."
+    : res.status === 422 ? "That is not a link to a single YouTube video."
     : "Something went wrong starting that song.");
 }
 

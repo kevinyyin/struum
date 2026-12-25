@@ -117,7 +117,8 @@ export function starView({audio, store, shape, seek, toggle, close}) {
   for (const e of ["play", "pause"]) audio.addEventListener(e, wake);
 
   box.addEventListener("cancel", (e) => { e.preventDefault(); close(); }); // Escape, and Back on some Android phones
-  box.addEventListener("close", close); // closed by the browser itself: the history follows
+  // closed by the browser itself: the history follows. The event comes a moment later, when V may have opened it again.
+  box.addEventListener("close", () => { if (!box.open) close(); });
   window.addEventListener("resize", again);
   audio.addEventListener("loadedmetadata", again); // now the real length is known
   drawMode();

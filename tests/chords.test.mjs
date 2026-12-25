@@ -71,3 +71,16 @@ test("fingering lookup and diagram", () => {
   assert.match(diagramSvg(findFingering(db, "C"), "C"), /^<svg[\s\S]*<title>C<\/title>[\s\S]*<\/svg>$/);
   assert.match(diagramSvg(findFingering(db, "C"), "<&>"), /<title>&lt;&amp;&gt;<\/title>/);
 });
+test("every chord the models can name has a fingering and a clean diagram", () => {
+  const db = JSON.parse(readFileSync(new URL("../static/guitar.json", import.meta.url)));
+  const table = /^QUALITY = \{([\s\S]*?)^\}/m.exec(readFileSync(new URL("../sheet.py", import.meta.url), "utf8"))[1];
+  const qualities = [...table.matchAll(/: "(.*?)"/g)].map((m) => m[1]);
+  assert.ok(qualities.length >= 18 && qualities.includes("") && qualities.includes("mMaj7"), qualities.join(" ")); // the table was found
+  const notes = [...new Set([...SHARP, ...FLAT])], broken = [];
+  for (const root of notes) for (const quality of [...qualities, "11", "13"]) for (const bass of ["", ...notes.map((n) => `/${n}`)]) {
+    const name = root + quality + bass, pos = findFingering(db, name);
+    const svg = pos?.frets?.length === 6 ? diagramSvg(pos, name) : "NaN";
+    if (/NaN|undefined|null|Infinity/.test(svg)) broken.push(name);
+  }
+  assert.deepEqual(broken, []);
+});

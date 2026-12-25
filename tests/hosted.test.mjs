@@ -6,6 +6,8 @@ import { blob } from "../api/_blobjson.js";
 import { GET as data } from "../api/data.js";
 import { GET as library } from "../api/library.js";
 import { GET as queueGet, POST as queuePost } from "../api/queue.js";
+import { GET as playlistsGet, PUT as playlistsPut } from "../api/playlists.js";
+import { PUT as chordsPut } from "../api/chords.js";
 
 const req = (url, cookie, init = {}) => new Request(url, { ...init, headers: { ...(cookie ? { cookie } : {}), ...(init.headers || {}) } });
 
@@ -81,7 +83,72 @@ test("logins fail closed when the store can't record the attempt", async () => {
   delete process.env.STRUM_PASSCODE;
 });
 
-// Runs last: it leaves this module's warm-instance lockout set.
+// Runs `check` with the passcode set, a browser that is logged in, and `files` as the whole store ({path: text}).
+async function loggedIn(files, check) {
+  const real = { ...blob };
+  process.env.STRUM_PASSCODE = "right-one";
+  blob.get = async (path) => (path in files ? { statusCode: 200, stream: new Blob([files[path]]).stream(), blob: { etag: '"1"' } } : null);
+  blob.put = async (path, data) => { files[path] = data; return { etag: '"2"' }; };
+  const cookie = sessionCookie().split(";")[0];
+  const send = (method, url, body) => new Request(`https://x${url}`, { method, headers: { cookie }, ...(body === undefined ? {} : { body }) });
+  try { await check(send); } finally { Object.assign(blob, real); delete process.env.STRUM_PASSCODE; }
+}
+const NOT_OBJECTS = ["null", "[]", "5", '"text"', "{nope", ""];
+const CHORDS = "/api/chords?id=CGj85pVzRJs", SHEET = "songs/CGj85pVzRJs/sheet.json";
+
+test("a body that is not an object is a bad request, never a crash, and changes nothing", async () => {
+  const files = { [SHEET]: JSON.stringify({ rows: [{ type: "instrumental", start: 0, end: 1, chords: [] }] }) };
+  await loggedIn(files, async (send) => {
+    const before = JSON.stringify(files);
+    for (const body of NOT_OBJECTS) {
+      assert.equal((await queuePost(send("POST", "/api/queue", body))).status, 400, `queue: ${body}`);
+      assert.equal((await playlistsPut(send("PUT", "/api/playlists", body))).status, 400, `playlists: ${body}`);
+      assert.equal((await chordsPut(send("PUT", CHORDS, body))).status, 400, `chords: ${body}`);
+    }
+    assert.equal(JSON.stringify(files), before);
+  });
+});
+
+test("a login body that is not an object counts as a wrong guess", async () => {
+  process.env.STRUM_PASSCODE = "right-one";
+  const store = memoryBlob();
+  try {
+    for (const [i, body] of ["null", "[]", "5", "{nope"].entries()) { // four: a fifth would lock this module's logins
+      assert.equal((await login(req("https://x/api/login", null, { method: "POST", body }))).status, 401, body);
+      assert.equal(store.fails(), i + 1, body);
+    }
+  } finally { store.restore(); delete process.env.STRUM_PASSCODE; }
+});
+
+// GET /api/library reads the store directly, so tests/e2e/hosted.e2e.mjs checks that one.
+test("while the store is down, every read and save says so with a 503", async () => {
+  const files = {};
+  await loggedIn(files, async (send) => {
+    assert.deepEqual(await (await playlistsGet(send("GET", "/api/playlists"))).json(), { playlists: [], etag: null }); // up, and empty
+    assert.equal((await chordsPut(send("PUT", CHORDS, "{}"))).status, 404); // up, and no such song
+    files[SHEET] = JSON.stringify({ rows: [{ type: "instrumental", start: 0, end: 1, chords: [] }] });
+    const refuse = async () => { throw new Error("store unavailable"); };
+    const saves = {
+      "a song request": () => queuePost(send("POST", "/api/queue", JSON.stringify({ title: "Sofia", artist: "Clairo", duration: 188 }))),
+      "saving playlists": () => playlistsPut(send("PUT", "/api/playlists", JSON.stringify({ playlists: [], etag: null }))),
+      "saving chords": () => chordsPut(send("PUT", CHORDS, JSON.stringify({ ops: [{ row: 0, word: null, names: ["C"] }] }))),
+    };
+    const reads = { playlists: () => playlistsGet(send("GET", "/api/playlists")), queue: () => queueGet(send("GET", "/api/queue")) };
+    const all503 = async (calls, when) => {
+      for (const [what, call] of Object.entries(calls)) {
+        const answer = await call();
+        assert.equal(answer.status, 503, `${what}, ${when}`);
+        assert.equal(typeof (await answer.json()).error, "string", `${what}, ${when}`);
+      }
+    };
+    blob.put = refuse;
+    await all503(saves, "writes down");
+    blob.get = refuse;
+    await all503({ ...reads, ...saves }, "all down");
+  });
+});
+
+// The last login test: it leaves this module's warm-instance lockout set.
 test("parallel wrong passcodes are each counted, and only one is checked at a time", async () => {
   process.env.STRUM_PASSCODE = "right-one";
   const store = memoryBlob();
@@ -119,8 +186,12 @@ test("a failed read never lets a playlist save replace what is stored", async ()
       return { etag: "1" };
     },
   };
-  const seen = await readPlaylists(io);
-  assert.deepEqual(seen, { playlists: [], etag: null });
-  assert.deepEqual(await writePlaylists([{ id: "b", name: "New", songs: [] }], seen.etag, io), { conflict: true });
+  await assert.rejects(readPlaylists(io), /store unavailable/);
+  assert.deepEqual(await writePlaylists([{ id: "b", name: "New", songs: [] }], null, io), { conflict: true });
   assert.match(stored, /Old list/);
+});
+
+test("no playlists yet is an empty list, not an error", async () => {
+  const { readPlaylists } = await import("../api/_playlists.js");
+  assert.deepEqual(await readPlaylists({ get: async () => null }), { playlists: [], etag: null });
 });
