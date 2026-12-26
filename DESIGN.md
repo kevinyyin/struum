@@ -203,6 +203,7 @@ The owner replaced "Paint Chips" (eight pastel paints on white) with this on 202
 - One typeface in three light weights.
 - Controls at least 44px tall, with a few exceptions listed under Layout.
 - No shadows. No glow or gradient outside the sky.
+- Every control answers a press at once and shows its true state. Every movement can be turned round halfway.
 
 ## Colors
 
@@ -213,9 +214,10 @@ The owner replaced "Paint Chips" (eight pastel paints on white) with this on 202
 ### Neutral
 - **Soft** (`soft`): second lines, plain text buttons, the next chord, placeholders, and the next sung line you read ahead to. Also the hover fill of a white button.
 - **Rest** (`rest`): the other lines of the sheet, tabs that are not selected, chord diagrams above the sheet that are not sounding.
-- **Track** (`track`): the part of the timeline still to come, and empty checkbox outlines.
+- **Track** (`track`): the part of the timeline still to come, the ring of the speed button at full speed, and empty checkbox outlines.
 - **Raised** (`raised`): white at 8%. The Keep playing card, fields, hovered rows, a looped line, and a cover that has not loaded.
-- **Control** (`control`): white at 13%. Hovered icon buttons, chords in edit mode, song steps to come.
+- **Control** (`control`): white at 13%. Hovered icon buttons, the button whose sheet is open, the pill behind the tab you are on, a switch that is off, chords in edit mode, song steps to come.
+- **Pressed** (`pressed`): white at 20%, only while a finger is on it. **Dim** (`dim`): near-black at 55%, over the page behind an open sheet on phones and behind a question.
 - **Menu** (`menu`): menus and the chord popover, solid, with a 1px line of white at 10%.
 - **Mint** (`mint`): only the tuner, when the string is in tune.
 - **Error red** (`red`) on **red tint** (`red-tint`): the error message and an invalid chord name.
@@ -278,7 +280,7 @@ A bar with four tabs (66px) sits at the bottom: Songs, Playlists, Tuner, Add. It
 
 An open song has three parts. The chord panel sticks to the top. The sheet scrolls under it. The dock is fixed at the bottom. The panel holds back, title, the star button and More, then the chord now, its diagram, and the next chord with its diagram. The dock holds the timeline, then the capo stepper, play, sheet size and loop.
 
-Between the panel and the sheet, and scrolling away with it: artist, tempo and source link, transpose, Easiest capo, tabs for the chord diagrams and the strumming, and the Easy chords switch (a 24px check box and its name, in the row of the tabs). The switch is hidden while you edit chords.
+Between the panel and the sheet, and scrolling away with it: artist, tempo and source link, transpose, Easiest capo, tabs for the chord diagrams and the strumming, and the Easy chords switch, in the row of the tabs. Both rows stay one line down to 320px. Reset keeps its place when it is hidden, so nothing below moves when it comes. The switch is hidden while you edit chords.
 
 ### Wide
 From 761px, or from 600px when the window is at most 500px high (a phone held sideways), the tabs become a 76px bar at the top with the Strum name on the left and a white "Add a song" button on the right.
@@ -306,7 +308,9 @@ Buttons, fields and tabs are at least 44px tall. The 28px timeline has a 44px to
 
 Nothing has a shadow. The page is the sky with text on it. Three things are lighter than it: raised areas (white at 8%), controls you can pick up (white at 13%), and what opens over the page (the solid menu colour with a thin pale line).
 
-`box-shadow` is used for outlines only: that thin line, the empty checkbox, the ring around the theme in use, and the ring around the sounding chord in edit mode.
+`box-shadow` is used for outlines, and never as a shadow: that thin line, the empty checkbox, the ring around the theme in use, and the ring around the sounding chord in edit mode. On phones an open sheet also uses one, very wide, to dim the page behind it.
+
+On phones, lines that scroll under the panel, the dock, the search bar and the tab bar fade over the last 22 to 26px. That is their own piece of the sky fading out (`mask`), not a gradient over the text.
 
 ## Shapes
 
@@ -326,9 +330,22 @@ The app icon is a white guitar pick, tilted 14 degrees to the left, on near-blac
 ### Buttons
 - **Main:** white with night text. "Keep playing", "Play from the start", "Start tuner", "Save", "Done". The big size is 52px tall.
 - **Others:** soft text with no fill, white on hover.
-- **Icon button:** a 44px circle with no fill. Hover is white at 13%. On is a white circle with a night icon.
+- **Icon button:** a 44px circle with no fill. Hover is white at 13%. On is a white circle with a night icon. While its sheet is open it is white at 13%.
 - **Focus:** a 3px white outline, 2px away. It moves inside the edge where it would be cut off.
-- **Disabled:** 45% opacity, 30% for icon buttons.
+- **Disabled:** 45% opacity, 30% for icon buttons. A stepper at its end is 32% and does not answer a press, but keeps the keyboard's focus (`aria-disabled`). Easiest capo says "Easiest capo ✓" in rest when it already is.
+
+### States
+| State | What you see |
+|---|---|
+| Pressed | Shrinks to 93% within .09s and gets lighter, a white button turns soft. A menu row 98%, a song 96.5%. A lyric line is raised and does not shrink. It springs back when you let go |
+| Hover | Only with a mouse (`@media (hover: hover)`), or the last button you touched would go on looking pressed |
+| On | White circle, night icon. The loop icon turns once |
+| Waiting | It says what it waits for: a ring runs round Play until the sound is there, covers breathe while a sheet loads, "Opening…" on the passcode page |
+| At its end, or already so | Quiet, and does not answer |
+
+**The First Tap Rule.** A tap beside an open menu closes it and does nothing else.
+
+**Switches** (Easy chords, Count in, Keep songs) are 42 by 26px with a round knob: white at 13% with a soft knob when off, white with a night knob when on. **One of a few** (Covers or List, the speeds, Play or Watch) is a raised strip with one white pill that slides to your choice. It can be dragged. All of them are native buttons or radio buttons underneath, so the keyboard works as before.
 
 ### Covers and Song Lists
 In the grid a square cover fills the column, with the name and artist under it. It grows 3% on hover. In rows the cover is 64px.
@@ -357,10 +374,10 @@ Opened with the star button or V, over the whole window. Closed with the close b
 - **Reduced motion:** no streaks, rings, swelling or drifting.
 
 ### Dock
-- **Timeline:** one segment per line, 3px tall, 7px on hover, 14px for looped lines. Played is white. Drag across it to loop lines. A 2px gap marks where a part of the song starts. It is only drawn (`clip-path`), so a tap still lands at its time.
+- **Timeline:** one segment per line, 3px tall, 7px on hover and while you hold it, 14px for looped lines. Played is white, and the line that is sounding fills up. A small tip above your finger says the time and the part of the song, or "Loop 3 lines" while you drag across it to loop them. A 2px gap marks where a part of the song starts. It is only drawn (`clip-path`), so a tap still lands at its time.
 - **Capo stepper:** minus, the number (600, 18px) and plus, with no box.
-- **Play:** a 52px white circle in the middle. It shrinks to 94% while pressed.
-- **Speed:** plain text, `1×` in soft or `70%` in white, so it is not one more white circle. Its menu has six speeds. On wide screens it opens above the player.
+- **Play:** a 52px white circle in the middle. Its two icons cross over, and a ring runs out from it when the music starts. A count-in counts 1, 2, 3 in it.
+- **Speed:** a ring that shows how fast, with `1×` in soft or `70%` in white inside. It is a ring so it is not one more white circle. Hold it and slide to change the speed, 24px a step, with a bubble above it that says "70%" and "61 of 87 BPM". A tap opens its sheet: the speed in large type, a dot that beats at that tempo, and the six speeds. On wide screens the sheet opens above the player.
 - **Size and loop:** icon buttons.
 
 Keyboard: Space plays, left and right move a line, L loops, Shift with an arrow makes the loop longer, minus and plus move the capo, S changes the size, V opens the star view. The wide player shows this line, except on touch screens and in short windows.
@@ -372,12 +389,15 @@ Takes the dock's place while you edit chords: a 52px play button, a raised field
 A 50px raised pill with soft placeholder text. The white submit button sits inside it. Focus is a 3px white outline around the whole pill.
 
 ### Tabs and Navigation
-Tabs are 44px of text. The selected one is white and the others are in rest. In the phone tab bar the current page is white at weight 600 and the others are soft. There is no fill behind any of them.
+Tabs are 44px of text. The selected one is white and the others are in rest. In the phone tab bar the current page is white at weight 600 and the others are soft. Behind the chosen one lies a pill of white at 13%, which slides over when you choose another. The wide bar has none.
 
 ### Menus
-On phones a sheet 10px from the sides and bottom. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens. On a phone on its side the Look sheet opens beside its button, as there is no room below it.
+On phones a sheet 10px from the sides and bottom. It rises from the foot, dims the page and has a 36px handle. Pull it down, tap beside it or press Escape to close it. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens. On a phone on its side the Look sheet opens beside its button, as there is no room below it.
 
-The **Look** sheet (the sliders button on Songs) holds "Show songs as: Covers, List" and the five theme previews in one row, 400px wide on wide screens. The preview in use has a white ring. A choice applies at once and the sheet stays open. A song's More menu has "Theme", which opens the same previews. Both are native radio buttons. On the website a third part follows: the switch "Keep songs on this device" (the same check box as Easy chords) with one soft line under its words that says how big it is, how far it is, or that all songs are here.
+The **Look** sheet (the sliders button on Songs) holds "Show songs as: Covers, List" and the five theme previews in one row, 400px wide on wide screens. The preview in use has a white ring. A choice applies at once and the sheet stays open. A song's More menu has "Theme", which opens the same previews. Both are native radio buttons. On the website a third part follows: the switch "Keep songs on this device" (the same as Easy chords) with one soft line under its words that says how big it is, how far it is, or that all songs are here.
+
+### Questions
+Deleting, making again and discarding edits ask in the app's own box (`ask()` in `app.js`, a native `<dialog>`), not the browser's: the question at 20px, one soft line if there is something to add, Cancel, and one white button that names what will happen ("Delete", "Discard"). It rises like a sheet on phones and stands in the middle on wide screens. Cancel has the focus. Escape or a press beside it means no. Closing the browser's tab with unsaved edits still gets the browser's own box: a page cannot change that one.
 
 ### Error Message
 A dark red pill fixed near the bottom, above the tab bar or the dock, up to 560px wide, with a close button.
@@ -392,7 +412,22 @@ The note is 168px and white, and mint when the string is in tune. Under it an 8p
 `STYLE` in sheet.py. Dark ink on white at 18px in one column of 50em, for printing. It names Figtree but does not include it, so another device shows its system font.
 
 ### Motion
-One curve, `cubic-bezier(.16, 1, .3, 1)`. Hover and chords change in .15 to .2s, sheet lines in .3s, song steps in .4s, star view controls in .6s. Outside the star view the only repeating motion is the 1.6s breathing of work in progress. Reduced motion turns off all animation, transitions and smooth scrolling.
+Movement says where a thing came from, or that your press was heard. It never decorates. `static/motion.js` has what moves by script and the end of `static/style.css` the rest.
+
+| Curve | For | Times |
+|---|---|---|
+| `--ease`, `cubic-bezier(.16, 1, .3, 1)` | what arrives, slides or fades | .3 to .5s; a theme .7s |
+| `--spring`, `cubic-bezier(.3, 1.35, .5, 1)` | what you pressed, coming back a little past its place: buttons, knobs, the sounding chord | down .09s, back .45s |
+
+- **Pages** slide in the way you went: 14px between tabs, 36px in and out of a song or a playlist. What is on them follows one after another, only what is on the screen. Coming back from a song, the list is simply there, where you left it.
+- **A song opens:** its cover leaves the list. On wide screens it lands beside the title. On phones it grows and fades behind the words, never brighter than 22%.
+- **The chord changes:** the next chord's name and shape move into the place of the chord now. The star view does the same.
+- **Numbers** roll in the direction they change. **Playlist rows** glide to their new places.
+- **Repeating motion** outside the star view, only while it lasts: the 1.6s breathing of work in progress, covers breathing while a song loads, the ring round a waiting Play, and the dot in the speed sheet.
+
+**The Turn Round Rule.** What opens and closes uses a CSS transition (with `@starting-style`), not an animation, so a second press halfway turns it round from where it is. A press is never held up by a movement.
+
+**The Calm Rule.** With reduced motion there is no animation, no transition and no smooth scrolling. Everything is at once where it would have ended, and nothing is lost: the tip, the bubble and the count still show.
 
 ## Do's and Don'ts
 
@@ -404,6 +439,7 @@ One curve, `cubic-bezier(.16, 1, .3, 1)`. Hover and chords change in .15 to .2s,
 - **Do** keep buttons and fields at least 44px tall, and add the safe-area insets to anything at a screen edge.
 - **Do** keep the capo in the dock and keep every keyboard shortcut working.
 - **Do** light up the current line with colour alone, so no word moves.
+- **Do** let every control answer a press within a tenth of a second, and say so while it waits.
 - **Do** respect reduced motion.
 
 ### Don't:
