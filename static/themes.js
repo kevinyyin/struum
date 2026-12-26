@@ -114,14 +114,17 @@ async function bitmap(id, w, h) {
 }
 
 let theme = "dusk", drawing = 0, onPage = "";
-export async function paintTheme(id) {
+// show(change): how the new picture replaces the old one.
+export async function paintTheme(id, show = (change) => change()) {
   theme = id;
   const mine = ++drawing, w = innerWidth, h = innerHeight, root = document.documentElement.style;
   document.querySelector("meta[name=theme-color]").content = THEMES[id].top;
   const picture = await bitmap(id, w, h).catch(() => dataUrl(scene(id, w, h)));
   if (mine !== drawing) { if (picture.startsWith("blob:")) URL.revokeObjectURL(picture); return; } // a newer choice or size is on its way
-  root.setProperty("--sky", `url("${picture}")`);
-  root.setProperty("--sky-size", `${w}px ${h}px`);
+  show(() => {
+    root.setProperty("--sky", `url("${picture}")`);
+    root.setProperty("--sky-size", `${w}px ${h}px`);
+  });
   const old = onPage;
   onPage = picture;
   if (old.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(old), 1000); // once the new one is showing

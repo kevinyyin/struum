@@ -1,6 +1,6 @@
 // Coming in on the beat, and checking the chords Strum was not sure of.
 import assert from "node:assert/strict";
-import {LANTERNS, chordOf, e2e, go, hidden, jump, near, openSong, paused, play, ready, says, soon, startEditing, text, time} from "./helpers.mjs";
+import {LANTERNS, chordOf, e2e, go, hidden, jump, near, openSong, paused, play, ready, says, soon, startEditing, still, text, time} from "./helpers.mjs";
 
 const SMALL = {viewport: {width: 320, height: 568}}, DESK = {viewport: {width: 1280, height: 800}};
 const pick = async (page, label) => { await page.locator("#rate").click(); await page.locator("#speed-menu label", {hasText: label}).click(); };
@@ -87,6 +87,7 @@ e2e("Count-in", {}, (scenario) => {
     scenario(`the switch fits in the speed menu on ${what}`, size, async ({page}) => {
       await openSong(page);
       await page.locator("#rate").click();
+      await still(page);
       const b = await page.locator("#count-in").boundingBox();
       assert.ok(b.height >= 44 && b.x >= 0 && b.x + b.width <= size.viewport.width && b.y >= 0 && b.y + b.height <= size.viewport.height, JSON.stringify(b));
     });

@@ -1,7 +1,7 @@
 // "Keep songs on this device": saves the page and every song in the browser's cache, and sw.js answers from it without a signal.
 export const CACHE = "strum"; // as in sw.js
 export const PAGE = ["/", "/api/config", "/static/guitar.json", "/static/manifest.webmanifest", "/static/style.css",
-  ...["app", "chords", "count", "keep", "sections", "settings", "spotify", "stars", "starview", "themes", "tidy", "tuner"].map((n) => `/static/${n}.js`),
+  ...["app", "chords", "count", "keep", "motion", "sections", "settings", "spotify", "stars", "starview", "themes", "tidy", "tuner"].map((n) => `/static/${n}.js`),
   ...["figtree-latin", "figtree-latin-ext"].map((n) => `/static/fonts/${n}.woff2`),
   ...["apple-touch-icon", "icon-32", "icon-192", "icon-512"].map((n) => `/static/icons/${n}.png`)];
 const HOUR = 3600000;

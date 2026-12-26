@@ -42,6 +42,9 @@ export const says = (page, selector, want) => soon(async () => {
 export const visible = (page, selector) => page.locator(selector).waitFor({state: "visible"});
 export const hidden = (page, selector) => page.locator(selector).waitFor({state: "hidden"});
 
+// Every movement has ended, so things can be measured. What goes on for as long as it lasts, like the ring of a loading song, does not count.
+export const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity));
+
 /* ---------- the servers ---------- */
 
 const freePort = () => new Promise((done, fail) => {
@@ -133,6 +136,13 @@ async function openPage(browser, server, options, {problems, expected, say, dial
     dialogs.push(d.type() === "beforeunload" ? "beforeunload" : d.message());
     return (say.yes ? d.accept() : d.dismiss()).catch(() => {});
   });
+  // The page asks in a box of its own (ask() in app.js). say.yes = null leaves it open.
+  await page.exposeBinding("askTest", (_, question) => { dialogs.push(question); return say.yes; });
+  await page.addInitScript(() => new MutationObserver((changes) => changes.flatMap((c) => [...c.addedNodes]).forEach(async (box) => {
+    if (!box.matches?.("dialog.ask")) return;
+    const yes = await window.askTest(box.querySelector("h2").textContent);
+    if (yes !== null) box.querySelector(yes ? ".ink" : ".pill").click();
+  })).observe(document, {childList: true, subtree: true}));
   page.on("response", async (r) => {
     if (r.request().method() !== "POST" || !r.ok() || !/\/api\/songs(\/[\w-]+\/remake)?$/.test(r.url())) return;
     const {id} = await r.json().catch(() => ({}));
@@ -149,7 +159,7 @@ async function openPage(browser, server, options, {problems, expected, say, dial
 
 // e2e(name, {hosted, args}, (scenario) => …) runs one server and one browser for the scenarios in it.
 //   args(folder): more arguments for Chromium. scenario(title, contextOptions?, async (t) => …) with t:
-//   page, server, dialogs (what confirm() asked), say.yes (the answer to it), expect(/part of a console error/), open() (a second browser).
+//   page, server, dialogs (what the page asked), say.yes (the answer to it), expect(/part of a console error/), open() (a second browser).
 export function e2e(name, {hosted = false, args = async () => []}, define) {
   describe(name, {skip}, () => {
     let server, browser, folder;
@@ -176,7 +186,10 @@ export function e2e(name, {hosted = false, args = async () => []}, define) {
         if (watch.problems.length && e instanceof Error) e.message += `\nOn the page: ${watch.problems.join("\n")}`;
         throw e;
       } finally {
-        for (const page of pages) await page.context().close();
+        for (const page of pages) {
+          await page.route("**/api/settings", (route) => route.abort()).catch(() => {}); // what a closing page still sends would land in the next test
+          await page.context().close();
+        }
         await server.finish(watch.jobs);
       }
     }));
@@ -204,6 +217,7 @@ export async function ready(page, title) {
   await visible(page, "#view-song");
   if (title) await says(page, "#title", title);
   await page.waitForFunction(() => document.getElementById("audio").readyState >= 2 && document.querySelector("#sheet .row"));
+  await still(page);
 }
 export async function openSong(page, id = LANTERNS, list = "") {
   await page.goto(`/#/song/${id}${list && `/in/${list}`}`);
@@ -254,11 +268,11 @@ export async function plainTiles(page, list) {
   }
 }
 // The pairs of these elements that lie over each other on the page.
-export const overlaps = (page, selectors) => page.evaluate((all) => {
+export const overlaps = async (page, selectors) => (await still(page), page.evaluate((all) => {
   const boxes = all.map((s) => [s, document.querySelector(s).getBoundingClientRect()]).filter(([, b]) => b.width && b.height);
   return boxes.flatMap(([a, x], i) => boxes.slice(i + 1).filter(([, y]) =>
     x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([b]) => `${a} and ${b}`));
-}, selectors);
+}, selectors));
 
 /* ---------- Spotify ---------- */
 

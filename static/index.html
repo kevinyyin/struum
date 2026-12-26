@@ -237,7 +237,7 @@
 
   <div class="dock player" id="player" hidden>
     <span class="t" id="t-now">0:00</span>
-    <div class="track" id="track" role="slider" tabindex="0" aria-label="Song position. Drag across lines to loop them." aria-valuemin="0"></div>
+    <div class="track" id="track" role="slider" tabindex="0" aria-label="Song position. Drag across lines to loop them." aria-valuemin="0"><span id="tip"></span></div>
     <span class="t" id="t-end">0:00</span>
     <div class="step" role="group" aria-label="Capo">
       <button type="button" id="capo-down" aria-label="Capo down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>Capo <output id="capo">0</output></span><button type="button" id="capo-up" aria-label="Capo up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -248,7 +248,8 @@
     </button>
     <div class="tools">
       <div class="ratebox">
-        <button type="button" id="rate" title="Play slower" aria-haspopup="dialog" aria-expanded="false">1×</button>
+        <button type="button" id="rate" title="Play slower: tap, or hold and slide" aria-haspopup="dialog" aria-expanded="false">1×</button>
+        <p id="ratetip" aria-hidden="true"><b></b><span></span></p>
         <div class="menu look" id="speed-menu" role="dialog" aria-label="Speed" hidden></div>
       </div>
       <button type="button" class="ico" id="large" aria-pressed="false" aria-label="Large sheet" title="Size the sheet for arm's length (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2.5 18 4.5-12 4.5 12M4 14h6M14 18l3-8 3 8M15 15.5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

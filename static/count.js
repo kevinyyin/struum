@@ -27,16 +27,20 @@ export function wakeClicks() {
 }
 const ring = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* only iPhones have it */ } };
 
-// Clicks, then calls done. speed: the clicks slow down with the song. Returns a function that stops it.
-export function countIn(list, speed, done) {
+// Clicks, then calls done. speed: the clicks slow down with the song. show(n): click n sounds now, 0 when it is over.
+// Returns a function that stops it.
+export function countIn(list, speed, done, show = () => {}) {
   wakeClicks();
   ring("playback"); // else an iPhone on silent plays the song but not the clicks
   const lead = .06, wait = lead + list[0].before / speed, nodes = [];
+  const shown = list.map((c, k) => setTimeout(show, (wait - c.before / speed) * 1000, k + 1));
   let timer = 0, over = false;
   const end = () => { if (!over) { stop(); done(); } };
   function stop() {
     over = true;
     clearTimeout(timer);
+    shown.forEach(clearTimeout);
+    show(0);
     for (const n of nodes) { n.onended = null; try { n.stop(); } catch { /* not started */ } n.disconnect(); }
     ring("auto"); // the tuner needs the microphone
   }

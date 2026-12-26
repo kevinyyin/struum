@@ -1,5 +1,6 @@
 // The star view: a full-window page over the open song. app.js tells it the song, the chord and the time; stars.js draws the sky.
 import {ahead, font, wordLimit, songLines, cutScenes, room, placeScene, textWords, onScreen, drawScene} from "./stars.js";
+import {mark} from "./motion.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -92,6 +93,7 @@ export function starView({audio, store, shape, seek, toggle, close}) {
     line.classList.toggle("sr", mode === "watch"); // still there for a screen reader
     $("st-m-play").setAttribute("aria-pressed", String(mode === "play"));
     $("st-m-watch").setAttribute("aria-pressed", String(mode === "watch"));
+    mark($("st-m-play").parentElement, $(`st-m-${mode}`));
   }
   $("st-m-play").onclick = () => setMode("play");
   $("st-m-watch").onclick = () => setMode("watch");
@@ -129,6 +131,7 @@ export function starView({audio, store, shape, seek, toggle, close}) {
     open() {
       still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       box.showModal();
+      drawMode(); // while it is closed the buttons have no place yet
       box.focus(); // not a control: a focused control keeps the controls on screen
       again();
       wake();

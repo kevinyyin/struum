@@ -1,7 +1,7 @@
 // The Songs page, the song page, the player, and what happens when something does not load.
 import assert from "node:assert/strict";
 import {CHINESE, ETUDE, FLAT, HOSTILE, LANTERNS, chordOf, chordsOf, e2e, go, hidden, jump, listed, menu, near, openSong, paused, plainTiles, play,
-  ready, row, says, soon, tapWord, text, time, visible} from "./helpers.mjs";
+  ready, row, says, soon, still, tapWord, text, time, visible} from "./helpers.mjs";
 
 const NEWEST = ["Paper Lanterns", "灯火", "Flat Key Blues", "Quiet Etude"];
 const HOSTILE_TITLE = '<img src=x onerror="window.pwned=1"> & "quotes", a very long title that goes on and on and on';
@@ -18,7 +18,7 @@ e2e("Songs", {}, (scenario) => {
 
   scenario("covers or list, and the theme, are remembered", async ({page}) => {
     const color = () => page.locator("meta[name=theme-color]").getAttribute("content");
-    const wide = async () => (await page.locator("#songs-list li").first().boundingBox()).width;
+    const wide = async () => { await still(page); return (await page.locator("#songs-list li").first().boundingBox()).width; };
     await page.goto("/");
     await showsSongs(page, [...NEWEST, HOSTILE_TITLE]);
     const covers = await wide(), dusk = await color();

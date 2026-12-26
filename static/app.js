@@ -7,6 +7,7 @@ import {tidy} from "/static/tidy.js";
 import {listen, STRINGS, IN_TUNE} from "/static/tuner.js";
 import {THEMES, themeId, swatch, constellation, paintTheme} from "/static/themes.js";
 import {starView} from "/static/starview.js";
+import {move, cascade, fly, glide, liftCover, ring, fadePage, mark, draggable, slidable, pullDown} from "/static/motion.js";
 
 const current = {sheet: null, shift: 0};
 
@@ -24,6 +25,28 @@ const CJK = /[぀-ヿ㐀-鿿가-힯]/;
 const VID = /^[\w-]{6,20}$/;
 const audio = $("audio");
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+document.addEventListener("touchstart", () => {}, {passive: true}); // iPhones show :active only on a page that listens for touches
+document.addEventListener("dblclick", (e) => { if (!e.target.closest("input")) e.preventDefault(); }); // iPhones zoom in on two quick taps, whatever touch-action says
+
+// A question in the page's own look, in place of confirm(). Resolves to true for `yes`; Cancel, Escape and a press beside it are a no.
+function ask(title, body, yes) {
+  const box = el("dialog", "ask"), row = el("div"), no = el("button", "pill", "Cancel"), go = el("button", "pill ink", yes);
+  const head = el("h2", "", title);
+  head.id = "ask-title";
+  box.setAttribute("aria-labelledby", head.id);
+  row.append(no, go);
+  box.append(head, ...(body ? [el("p", "", body)] : []), row);
+  no.onclick = () => box.close();
+  go.onclick = () => box.close("yes");
+  box.onclick = (e) => { if (e.target === box) box.close(); };
+  for (const k of ["keydown", "keyup"]) box.addEventListener(k, (e) => e.stopPropagation()); // no shortcuts of the page behind it
+  document.body.append(box);
+  box.showModal();
+  return new Promise((done) => {
+    box.onclose = () => { done(box.returnValue === "yes"); setTimeout(() => box.remove(), 500); }; // once it has slid away
+  });
+}
 
 // localStorage can throw (blocked storage), so every access is guarded.
 const store = {
@@ -143,10 +166,12 @@ export function findSong(title, artist) {
 
 // Spotify names a cover's size in its address: songs keep the 640 px one, lists only need the 300 px one.
 const smallArt = (url) => url.replace("/ab67616d0000b273", "/ab67616d00001e02");
+const seen = new Set(); // covers that have been on screen: a list drawn again does not fade them in again
 function picture(src) {
-  const img = el("img");
+  const img = el("img", seen.has(src) ? "in" : "");
   img.alt = "";
   img.loading = "lazy"; // before src: pages that are not showing load nothing
+  img.onload = () => { seen.add(src); img.classList.add("in"); };
   if (src) img.src = src;
   img.onerror = () => { img.removeAttribute("src"); }; // the plain tile behind it shows instead
   return img;
@@ -213,6 +238,11 @@ function drawSongs() {
   const shown = q ? library.filter((s) => fold(`${s.title} ${s.artist}`).includes(q)) : library;
   const list = $("songs-list"), grid = list.classList.contains("grid");
   const last = q ? null : songById(recent().find(songById)); // the song you played last leads, as a card
+  // drawn again only when something in it changed: a new row would cut a press or a movement short
+  const key = JSON.stringify([q, grid, last?.video_id, libraryFailed, $("making").childElementCount, library.length,
+    shown.map((s) => [s, who(s), fresh.has(s.video_id)])]);
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
   list.replaceChildren(...shown.filter((s) => s !== last).map((s) => {
     const li = el("li");
     const a = songLink(s, "item", grid);
@@ -238,6 +268,15 @@ function drawSongs() {
   }
   else if (library.length && !shown.length) list.append(el("li", "empty", `None of your songs match "${$("songs-q").value.trim()}".`));
 }
+// The song you tapped breathes until its sheet is here. Then its cover leaves the list for the song's page.
+let lifted = null; // {src, box}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[href^='#/song/']");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; // those open a tab or window of their own
+  const item = a.closest(".item") ?? a, img = item.querySelector(".fld:not(.strip) img");
+  item.classList.add("opening");
+  lifted = img?.naturalWidth ? {src: img.src, box: img.getBoundingClientRect()} : null;
+});
 $("songs-q").addEventListener("input", drawSongs);
 $("songs-search").addEventListener("submit", (e) => e.preventDefault());
 $("songs-q").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("songs-q").value) { $("songs-q").value = ""; drawSongs(); } });
@@ -252,15 +291,16 @@ function setSongsView(v) {
 // The Look sheet on the Songs page, and the theme part of it in a song's More menu. Drawn when opened. The choices are
 // native radio buttons, so the arrow keys and screen readers work without any code here.
 function choices(name, legend, options, chosen, pick) {
-  const box = el("fieldset", name);
-  box.append(el("legend", "", legend));
+  const box = el("fieldset", name), few = el("div", options[0][2] ? "" : "few"); // few: a pill marks the choice, and can be dragged
+  if (few.className) draggable(few);
+  box.append(el("legend", "", legend), few);
   for (const [value, text, art] of options) {
     const label = el("label"), input = el("input", "sr");
-    Object.assign(input, {type: "radio", name, value, checked: value === chosen, onchange: () => pick(value)});
+    Object.assign(input, {type: "radio", name, value, checked: value === chosen, onchange: () => { if (!art) mark(few, label); pick(value); }});
     label.append(input);
     if (art) { const i = el("i"); i.style.setProperty("--art", art); label.append(i); }
     label.append(text);
-    box.append(label);
+    few.append(label);
   }
   return box;
 }
@@ -275,7 +315,7 @@ function onOff(id, text, on, change) {
 const themeChoices = () => choices("themes", "Theme", Object.entries(THEMES).map(([id, t]) => [id, t.name, swatch(id)]), theme, (id) => {
   theme = id;
   store.set("strum_theme", id);
-  paintTheme(id);
+  paintTheme(id, fadePage);
 });
 $("songs-view").onclick = () => {
   if (!$("look-menu").hidden) return closeMenu();
@@ -428,9 +468,11 @@ function drawPlaylistPage() {
   $("pl-play").hidden = !ids.length;
   if (ids.length) $("pl-play").href = `#/song/${ids[0]}/in/${p.id}`;
 
+  const settled = glide($("pl-songs"));
   $("pl-songs").replaceChildren(...ids.map((id, i) => {
     const s = songById(id), {title, artist} = tidy(s.title, s.artist);
     const row = el("li", "item");
+    row.dataset.id = id;
     const a = link(`#/song/${id}/in/${p.id}`, "");
     a.className = "rowlink";
     a.append(el("b", "", title || "Untitled"), el("span", "who", who(s)));
@@ -464,6 +506,7 @@ function drawPlaylistPage() {
     row.append(thumb(id), a, tools);
     return row;
   }));
+  settled();
 
   const rest = library.filter((s) => !p.songs.includes(s.video_id));
   $("pl-add-head").hidden = !rest.length;
@@ -503,7 +546,7 @@ $("pl-rename-name").addEventListener("keydown", (e) => { if (e.key === "Escape")
 $("pl-delete").onclick = async () => {
   const p = plById(shownPl);
   if (needsSignal("Playlists can be changed")) return;
-  if (p && confirm(`Delete the playlist "${p.name}"? Its songs stay in Songs.`)
+  if (p && await ask(`Delete "${p.name}"?`, "Its songs stay in Songs.", "Delete")
       && await savePlaylists((all) => all.filter((q) => q.id !== p.id))) location.hash = "#/playlists";
 };
 
@@ -579,17 +622,31 @@ function drawMenu() {
 // Theme swap its menu for their own.
 const MENUS = {"more-menu": "more", "pl-menu": "more", "theme-menu": "more", "look-menu": "songs-view", "speed-menu": "rate"};
 const openedMenu = () => Object.keys(MENUS).find((id) => !$(id).hidden);
-const closeMenu = () => { for (const [id, button] of Object.entries(MENUS)) { $(id).hidden = true; $(button).setAttribute("aria-expanded", "false"); } };
+const closeMenu = () => {
+  for (const [id, button] of Object.entries(MENUS)) {
+    if ($(id).contains(document.activeElement)) document.activeElement.blur(); // it is still seen going: the keys are the page's again
+    $(id).hidden = true;
+    $(button).setAttribute("aria-expanded", "false");
+  }
+};
 const openMenu = (id) => {
   closeMenu();
   $(id).hidden = false;
   $(MENUS[id]).setAttribute("aria-expanded", "true");
+  for (const few of $(id).querySelectorAll(".few")) mark(few, few.querySelector("label:has(:checked)"));
   ($(id).querySelector("input:checked") ?? $(id).querySelector("button, a, input"))?.focus();
 };
 $("more").onclick = () => (openedMenu() ? closeMenu() : openMenu("more-menu"));
 $("add-pl").onclick = () => { drawMenu(); openMenu("pl-menu"); };
 $("more-menu").addEventListener("click", (e) => { const o = e.target.closest(".opt"); if (o && !o.hasAttribute("aria-haspopup")) closeMenu(); });
-document.addEventListener("click", (e) => { if (e.target.isConnected && !e.target.closest(".addpl, .lookbox, .ratebox")) closeMenu(); }); // a redrawn option is no longer on the page
+// A press beside an open menu closes it and does nothing else. First in line, so what lies under it never hears of the press.
+document.addEventListener("click", (e) => {
+  const id = openedMenu();
+  if (!id || e.target.closest(`#${id}, #${MENUS[id]}`)) return;
+  closeMenu();
+  if (e.detail) { e.preventDefault(); e.stopPropagation(); } // click number 0 comes from a key: that button was chosen
+}, true);
+for (const id of Object.keys(MENUS)) pullDown($(id), closeMenu);
 for (const menu of [$("more-menu"), $("pl-menu")]) menu.addEventListener("keydown", (e) => {
   const d = {ArrowDown: 1, ArrowUp: -1}[e.key];
   if (!d) return;
@@ -599,17 +656,17 @@ for (const menu of [$("more-menu"), $("pl-menu")]) menu.addEventListener("keydow
 });
 
 // The two exits for a sheet that came out wrong (on the Mac only; the website's menu hides them).
-$("remake").onclick = () => {
+$("remake").onclick = async () => {
   const s = current.sheet, {title, artist} = tidy(s.title, s.artist);
   if (job) return setError("One song at a time: wait for the current one to finish.");
-  if (!confirm(`Make "${title || "Untitled"}" again from the same video? It takes about a minute. The new sheet replaces this one, `
-    + "so chord edits you saved will be replaced too. The old sheet goes to the data/trash folder.")) return;
+  if (!await ask(`Make "${title || "Untitled"}" again?`, "It uses the same video and takes about a minute. The new sheet replaces this one, "
+    + "with any chords you changed. The old sheet goes to the data/trash folder.", "Make again")) return;
   startSong(null, {title: title || "Untitled", by: artist}, `/api/songs/${s.video_id}/remake`);
 };
 $("delete-song").onclick = async () => {
   const id = current.sheet.video_id, {title} = tidy(current.sheet.title, current.sheet.artist);
-  if (!confirm(`Delete "${title || "Untitled"}"? It leaves Songs and your playlists. `
-    + "Its files move to the data/trash folder, so you can get it back.")) return;
+  if (!await ask(`Delete "${title || "Untitled"}"?`, "It leaves Songs and your playlists. "
+    + "Its files move to the data/trash folder, so you can get it back.", "Delete")) return;
   let r = null;
   try { r = await fetch(`/api/songs/${id}`, {method: "DELETE"}); } catch { /* reported below */ }
   if (!r?.ok) return setError((await r?.json().catch(() => ({})))?.detail || "Could not delete that song.");
@@ -732,6 +789,7 @@ function startEditing() {
   document.body.classList.add("editing-chords");
   $("player").hidden = true;
   $("editbar").hidden = false;
+  move($("editbar"), {translate: "0 100%"}, 420);
   redrawEditing();
 }
 
@@ -740,6 +798,7 @@ function stopEditing() {
   document.body.classList.remove("editing-chords");
   $("editbar").hidden = true;
   $("player").hidden = view !== "song";
+  move($("player"), {translate: "0 100%"}, 420);
   readSettings(); // another device may have changed them meanwhile
   redrawSheet();
 }
@@ -871,8 +930,8 @@ $("eb-play").onclick = () => {
 };
 // Cancel, Escape, leaving the page and reloading all ask first when there are changes to lose.
 const unsaved = () => (editing && !sending ? changedSlots().size + changedParts().length : 0); // on their way to the server: nothing to lose by leaving the song
-const mayDiscard = (ask) => { const n = unsaved(); return !n || confirm(`${ask} ${n} ${changedParts().length ? "" : "chord "}${n === 1 ? "change" : "changes"}?`); };
-const cancelEditing = () => { if (!sending && mayDiscard("Discard")) stopEditing(); };
+const discard = (lead) => { const n = unsaved(); return ask(`${lead} ${n} ${changedParts().length ? "" : "chord "}${n === 1 ? "change" : "changes"}?`, "", "Discard"); };
+const cancelEditing = async () => { if (!sending && (!unsaved() || await discard("Discard")) && editing) stopEditing(); };
 window.addEventListener("beforeunload", (e) => { if (sending || unsaved()) e.preventDefault(); });
 $("eb-cancel").onclick = cancelEditing;
 $("eb-save").onclick = async () => {
@@ -922,23 +981,44 @@ document.addEventListener("keydown", (e) => {
 /* ---------- views ---------- */
 
 const VIEWS = ["login", "job", "song", "songs", "add", "playlists", "playlist", "tuner"];
-let view = "songs";
+const ORDER = ["songs", "playlists", "playlist", "tuner", "add", "job", "song"]; // a page further on comes in from the right
+let view = "songs", drawn = false; // drawn: a page has been shown
+const places = {}; // where each page was scrolled to when you left it
+
+// The page slides in the way you went, and what is on it follows.
+function enter(v, was) {
+  const deep = [v, was].some((x) => x === "song" || x === "playlist"), way = ORDER.indexOf(v) > ORDER.indexOf(was) ? 1 : -1;
+  move($(`view-${v}`), {opacity: 0, translate: `${(deep ? 36 : 14) * way}px 0`}, deep ? 420 : 300);
+  if (v === "song") {
+    cascade($("sheet").children, undefined, 34, 520);
+    move($("player"), {translate: "0 100%"}, 480);
+    if (lifted) liftCover(lifted.src, lifted.box, $("song-art").querySelector(".fld")?.getBoundingClientRect(), $("main"));
+    lifted = null;
+  }
+  else if (was === "song") move(document.querySelector(".top"), {translate: "0 100%"}, 480);
+  else cascade($(`view-${v}`).querySelectorAll(".list > li, .tuner > *, .field, .pills > *"));
+}
 
 function show(v) {
-  // every page shares one scroller: a new page starts at its top, the open song returns to its current line
-  if (v !== view) { $("main").scrollTo({top: 0, behavior: "instant"}); closeMenu(); }
-  const back = v === "song" && v !== view;
+  // every page shares one scroller: a new page starts at its top, the page you opened a song from where you left it, and the
+  // open song returns to its current line
+  const was = view, changed = v !== view || !drawn, back = v === "song" && v !== view;
+  if (changed) { if (drawn) places[was] = $("main").scrollTop; closeMenu(); }
+  drawn = true;
   view = v;
   for (const name of VIEWS) $(`view-${name}`).hidden = name !== v;
   $("player").hidden = v !== "song" || !current.sheet;
   document.body.classList.toggle("on-song", v === "song");
+  if (changed) $("main").scrollTo({top: was === "song" ? places[v] ?? 0 : 0, behavior: "instant"});
   if (v !== "song") { pause(); hideChord(); } // the player lives on the song page
   if (v !== "tuner") stopTuner(); // the microphone is only on while the tuner page is open
-  if (v === "song") settle(); // a sheet drawn while hidden has no layout yet
+  if (v === "song") { settle(); mark(tabs, tabs.querySelector("[aria-selected=true]")); } // drawn while hidden they have no layout yet
   if (back && activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center", behavior: "instant"});
   document.title = v === "song" && current.sheet ? `${$("title").textContent} · Strum` : "Strum";
   const tab = {playlist: "playlists", job: "add", song: "songs"}[v] ?? v;
+  $("nav").style.setProperty("--i", Math.max(["songs", "playlists", "tuner", "add"].indexOf(tab), 0));
   for (const a of $("nav").children) if (a.id === `nav-${tab}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  if (changed) enter(v, was); // last: everything is in its place by now
 }
 
 let keepError = false; // an error that sent us home must survive the hash change it caused
@@ -982,6 +1062,7 @@ async function openSong(id, listId = null) {
     if (current.sheet?.video_id !== id) renderSheet(sheet); // Back, pressed while it loads, asks for the same song twice
   }
   if (fresh.delete(id)) { saveFresh(); drawLibrary(); }
+  document.querySelectorAll(".opening").forEach((x) => x.classList.remove("opening"));
   if (recent()[0] !== id) { store.set("strum_recent", JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 20))); drawSongs(); }
   show("song");
   drawContext();
@@ -1071,7 +1152,10 @@ function drawNow() {
   const next = ahead.find((c) => c.textContent !== name)?.textContent ?? "";
   const box = $("chords-now"), key = `${name} ${next} ${!!db}`;
   if (box.dataset.key === key) return;
-  box.dataset.key = key;
+  // the next chord is due: it travels from its corner to the place of the chord now
+  const due = !box.hidden && name && box.dataset.next === name;
+  const from = due && [$("next-name"), $("next-shape").querySelector("svg")].map((x) => x?.getBoundingClientRect());
+  Object.assign(box.dataset, {key, next});
   stars.chord(name, next);
   box.hidden = !name;
   $("next-chord").hidden = !next;
@@ -1080,6 +1164,9 @@ function drawNow() {
     $(`${id}-name`).replaceChildren(root, ...(rest ? [el("small", "", rest)] : []));
     $(`${id}-name`).style.setProperty("--n", root.length + rest.length * (id === "now" ? 0.45 : 0.65)); // its width in letters: long names are set smaller
     $(`${id}-shape`).replaceChildren(...(n ? [shapeFigure(n)] : []));
+    const both = [$(`${id}-name`), $(`${id}-shape`)];
+    if (id === "now" && due) { fly(both[0], from[0]); fly(both[1].querySelector("svg"), from[1]); }
+    else for (const x of both) move(x, {opacity: 0, translate: id === "next" ? "22px 0" : "0 8px"}, 360);
   }
 }
 
@@ -1090,6 +1177,13 @@ function refresh() {
   $("capo").textContent = ctl.capo;
   $("transpose").textContent = ctl.transpose > 0 ? `+${ctl.transpose}` : ctl.transpose;
   $("reset").hidden = !ctl.capo && !ctl.transpose;
+  const best = easiest(), off = (b, on) => $(b).setAttribute("aria-disabled", String(on)); // not disabled: the keyboard stays on the button
+  off("capo-down", ctl.capo === 0);
+  off("capo-up", ctl.capo === 7);
+  off("tr-down", ctl.transpose === -6);
+  off("tr-up", ctl.transpose === 6);
+  off("suggest", best === ctl.capo);
+  $("suggest").textContent = `Easiest capo ${best === ctl.capo ? "✓" : best}`;
   $("easy").setAttribute("aria-checked", String(ctl.easy));
   const id = current.sheet?.video_id;
   if (id) {
@@ -1136,6 +1230,7 @@ document.fonts?.ready.then(() => settle());
 function setLarge(on) {
   document.body.classList.toggle("large-sheet", on);
   $("large").setAttribute("aria-pressed", String(on));
+  move($("sheet"), {opacity: 0, scale: on ? .94 : 1.05}, 420);
   store.set("strum_big", on ? "1" : "0"); // not "strum_large": the first play used to set that one by itself
   settle();
   if (activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center"}); // keep your place
@@ -1143,29 +1238,47 @@ function setLarge(on) {
 $("large").onclick = () => setLarge(!document.body.classList.contains("large-sheet"));
 if (store.get("strum_big") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
 
-const bump = (key, d, lo, hi) => () => { ctl[key] = clamp(ctl[key] + d, lo, hi); keepSettings(); refresh(); };
+const easiest = () => (names().length ? suggestCapo(names().map((n) => transpose(ctl.easy ? basic(n) : n, ctl.transpose))) : 0);
+// The number rolls, and the new chords run down the page.
+function rolled(key, d) {
+  move($(key), {opacity: 0, translate: `0 ${12 * d}px`}, 260);
+  for (const c of chordEls) {
+    const {top, bottom} = c.getBoundingClientRect();
+    if (bottom > 0 && top < innerHeight) move(c, {opacity: .1, translate: "0 5px"}, 380, Math.max(top, 0) * .28);
+  }
+  cascade($("panel-chords").children, {opacity: 0, translate: "0 8px"}, 24, 320);
+}
+function setCtl(key, to) {
+  const d = Math.sign(to - ctl[key]);
+  if (!d) return;
+  ctl[key] = to;
+  keepSettings();
+  refresh();
+  rolled(key, d);
+}
+const bump = (key, d, lo, hi) => () => setCtl(key, clamp(ctl[key] + d, lo, hi));
 $("capo-down").onclick = bump("capo", -1, 0, 7);
 $("capo-up").onclick = bump("capo", 1, 0, 7);
 $("tr-down").onclick = bump("transpose", -1, -6, 6);
 $("tr-up").onclick = bump("transpose", 1, -6, 6);
 $("reset").onclick = () => { ctl.capo = ctl.transpose = 0; keepSettings(); refresh(); };
-$("suggest").onclick = () => {
-  ctl.capo = suggestCapo(names().map((n) => transpose(ctl.easy ? basic(n) : n, ctl.transpose)));
-  keepSettings();
-  refresh();
-};
+$("suggest").onclick = () => setCtl("capo", easiest());
 $("easy").onclick = () => {
   ctl.easy = !ctl.easy;
   keepSettings();
   hideChord();
   redrawSheet();
+  cascade($("panel-chords").children, {opacity: 0, translate: "0 8px"}, 24, 320);
 };
 
+const tabs = $("tab-chords").parentElement;
 for (const [tab, panel] of [["tab-chords", "panel-chords"], ["tab-strum", "panel-strum"]]) {
   $(tab).onclick = () => {
     for (const t of ["tab-chords", "tab-strum"]) $(t).setAttribute("aria-selected", String(t === tab));
     $("panel-chords").hidden = panel !== "panel-chords";
     $("panel-strum").hidden = panel !== "panel-strum";
+    mark(tabs, $(tab));
+    move($(panel), {opacity: 0, translate: `${panel === "panel-strum" ? 16 : -16}px 0`});
   };
 }
 
@@ -1329,7 +1442,7 @@ function buildTrack() {
     seg.classList.toggle("cut", parts.some((p) => p.from === k - 1 && b > 0)); // a section starts here
     segEls.push(seg);
     return seg;
-  }));
+  }), $("tip"));
   $("t-end").textContent = fmt(duration());
   track.setAttribute("aria-valuemax", Math.round(duration()));
 }
@@ -1340,6 +1453,7 @@ function drawLoop() {
   segEls.forEach((s) => s.classList.toggle("loop", inLoop(Number(s.dataset.row))));
   document.querySelectorAll("#sheet .repeat").forEach((b, k) => b.setAttribute("aria-pressed", String(!!loops(parts[k]))));
   const b = $("loop");
+  if (loop && b.getAttribute("aria-pressed") === "false") move(b.firstElementChild, {rotate: "-360deg"}, 700);
   b.setAttribute("aria-pressed", String(!!loop));
   const n = loop ? loop.to - loop.from + 1 : 0;
   drawNow();
@@ -1378,10 +1492,23 @@ let speed = 1;
 function setSpeed(v) {
   speed = v;
   audio.defaultPlaybackRate = audio.playbackRate = v; // the default too: loading the audio goes back to it
-  $("rate").textContent = v === 1 ? "1×" : percent(v);
+  const label = v === 1 ? "1×" : percent(v), changed = $("rate").textContent !== label;
+  $("rate").replaceChildren(el("span", "", label));
   $("rate").setAttribute("aria-label", `Speed, ${percent(v)}`);
   $("rate").classList.toggle("on", v !== 1);
+  $("rate").style.setProperty("--fill", v);
+  if (changed) move($("rate").firstElementChild, {opacity: 0, translate: "0 10px"}, 260);
+  drawTempo($("ratetip"));
+  if ($("tempo")) drawTempo($("tempo"));
   noteStars();
+}
+// The speed in words, for the bubble over the button and the head of its sheet.
+function drawTempo(box) {
+  const {bpm} = current.sheet ?? {}, [big, small] = box.children;
+  if (big.textContent && big.textContent !== percent(speed)) move(big, {opacity: .3, translate: "0 6px"}, 240);
+  big.textContent = percent(speed);
+  small.textContent = bpm ? `${Math.round(bpm * speed)} of ${Math.round(bpm)} BPM` : speed === 1 ? "As recorded" : "Slower";
+  box.style.setProperty("--beat", `${60 / ((bpm || 100) * speed)}s`);
 }
 $("rate").onclick = () => {
   if (!$("speed-menu").hidden) return closeMenu();
@@ -1390,11 +1517,27 @@ $("rate").onclick = () => {
     store.set("strum_count", on ? "on" : "off");
     if (on) wakeClicks(); else if (counting) { stopCount(); play(); }
   });
-  $("speed-menu").replaceChildren(choices("speeds", "Speed", SPEEDS.map((v) => [v, percent(v)]), speed, setSpeed), count);
+  const speeds = choices("speeds", "Speed", SPEEDS.map((v) => [v, percent(v)]), speed, setSpeed), tempo = el("p");
+  tempo.id = "tempo";
+  tempo.append(el("b"), el("span"), el("i")); // the dot beats at the speed you pick
+  drawTempo(tempo);
+  speeds.firstElementChild.after(tempo);
+  $("speed-menu").replaceChildren(speeds, count);
   openMenu("speed-menu");
 };
 // A tap picks and is done; the arrow keys go on choosing. (They click the radio button too, but as click number 0.)
 $("speed-menu").addEventListener("click", (e) => { if (e.detail && e.target.closest("label")) closeMenu(); });
+// Held and slid, the button is the control itself: left is slower, right is faster.
+let slidFrom = null;
+slidable($("rate"), 24, (steps) => {
+  const on = steps !== undefined;
+  $("rate").classList.toggle("sliding", on);
+  if (!on) { slidFrom = null; return; }
+  if (slidFrom === null) drawTempo($("ratetip")); // the song may have come after the last change
+  slidFrom ??= SPEEDS.indexOf(speed);
+  const v = SPEEDS[clamp(slidFrom + steps, 0, SPEEDS.length - 1)];
+  if (v !== speed) setSpeed(v);
+});
 
 const noAudio = () => setError(isOffline() ? `${NO_SIGNAL} This song's audio isn't saved on this device yet.` : "Could not load this song's audio. Reload the page to try again.");
 // Before a loop, one bar of clicks (count.js). Kept on this device: it is about where you practise, not about the song.
@@ -1409,7 +1552,7 @@ function playCounted() {
   if (!counts || !loop || outside || editing) return play();
   stopCount();
   countFor = audio.currentTime;
-  counting = countIn(clicks(current.sheet, audio.currentTime), speed, () => { counting = null; play(); });
+  counting = countIn(clicks(current.sheet, audio.currentTime), speed, () => { counting = null; play(); }, showBeat);
   audio.pause(); // after counting is set: this pause is part of playing
   showPlaying(true);
   stayAwake();
@@ -1422,6 +1565,21 @@ function play() {
     if (audio.paused && !counting) { letSleep(); showPlaying(false); }
   });
 }
+const playButtons = [$("play"), $("eb-play"), $("st-play")];
+// The count shows in the play button, one number a click.
+function showBeat(n) {
+  for (const b of playButtons) {
+    b.querySelector(".beat")?.remove();
+    if (!n) continue;
+    const beat = el("span", "beat", String(n));
+    b.append(beat);
+    move(beat, {opacity: 0, scale: 1.5}, 220);
+  }
+}
+// A ring turns around it while the sound is on its way.
+const waiting = () => playButtons.forEach((b) => b.classList.toggle("wait", !audio.paused && audio.readyState < 3));
+for (const e of ["play", "waiting", "playing", "canplay", "pause", "error", "emptied", "seeked"]) audio.addEventListener(e, waiting);
+for (const b of playButtons) b.addEventListener("click", () => ring(b));
 $("play").onclick = () => {
   if (counts) wakeClicks();
   if (audio.paused && !counting) playCounted(); else pause();
@@ -1512,7 +1670,13 @@ function highlight(t) {
   track.setAttribute("aria-valuenow", Math.round(t));
   track.setAttribute("aria-valuetext", `${fmt(t)} of ${fmt(duration())}`);
   const r = rowAt(t);
-  segEls.forEach((s) => s.classList.toggle("done", Number(s.dataset.row) <= r && !(r === -1 && t === 0)));
+  segEls.forEach((s) => {
+    const k = Number(s.dataset.row);
+    s.classList.toggle("done", k <= r && !(r === -1 && t === 0));
+    s.classList.toggle("at", k === r); // the line that is sounding fills up
+  });
+  const from = r < 0 ? 0 : rowStart(r);
+  segEls[r + 1]?.style.setProperty("--p", `${clamp((t - from) / Math.max(rowEnd(r) - from, .01), 0, 1) * 100}%`);
   if (r !== activeRow) {
     rowEls[activeRow]?.classList.remove("now");
     rowEls.find((e) => e.classList.contains("next"))?.classList.remove("next");
@@ -1566,14 +1730,18 @@ function syncStars() {
   const on = !!history.state?.stars && view === "song" && !!current.sheet && !editing;
   if (on === stars.isOpen()) return;
   if (!on) {
+    const from = $("st-now").getBoundingClientRect();
     stars.close();
     if (activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center", behavior: "instant"}); // the sheet did not follow meanwhile
+    fly($("now-name"), from, 600);
     return;
   }
   closeMenu();
   hideChord();
+  const from = $("now-name").getBoundingClientRect();
   stars.open();
   songToStars();
+  fly($("st-now"), from, 700);
 }
 window.addEventListener("popstate", (e) => {
   leaving = false;
@@ -1591,19 +1759,33 @@ $("star").onclick = openStars;
   const track = $("track");
   const timeAt = (x) => { const b = track.getBoundingClientRect(); return clamp((x - b.left) / b.width, 0, 1) * duration(); };
   let down = null;
-  track.addEventListener("pointerdown", (e) => { down = {x: e.clientX, row: Math.max(rowAt(timeAt(e.clientX)), 0), drag: false}; track.setPointerCapture(e.pointerId); });
+  // While it is held a bubble says what letting go will do: the time and its part, or how many lines loop.
+  const say = (x) => {
+    const t = timeAt(x), r = Math.max(rowAt(t), 0), n = down.drag ? loop.to - loop.from + 1 : 0, b = track.getBoundingClientRect();
+    const part = parts.find((p) => r >= p.from && r <= p.to)?.name;
+    $("tip").textContent = n ? `Loop ${n} ${n === 1 ? "line" : "lines"}` : [fmt(t), part].filter(Boolean).join("  ");
+    $("tip").style.setProperty("--x", `${clamp(x - b.left, 30, b.width - 30)}px`);
+    track.classList.add("held");
+  };
+  const letGo = () => { down = null; track.classList.remove("held"); };
+  track.addEventListener("pointerdown", (e) => {
+    down = {x: e.clientX, row: Math.max(rowAt(timeAt(e.clientX)), 0), drag: false};
+    track.setPointerCapture(e.pointerId);
+    say(e.clientX);
+  });
   track.addEventListener("pointermove", (e) => {
     if (!down) return;
     if (Math.abs(e.clientX - down.x) > (e.pointerType === "touch" ? 12 : 4)) down.drag = true; // a thumb rolls a little when it taps
     if (down.drag) { loop = {from: Math.min(down.row, Math.max(rowAt(timeAt(e.clientX)), 0)), to: Math.max(down.row, Math.max(rowAt(timeAt(e.clientX)), 0))}; drawLoop(); }
+    say(e.clientX);
   });
   track.addEventListener("pointerup", (e) => {
     if (!down) return;
     if (down.drag && loop) setLoop(loop.from, loop.to);
     else { const t = timeAt(e.clientX); leaveLoop(rowAt(t)); audio.currentTime = t; highlight(t); }
-    down = null;
+    letGo();
   });
-  track.addEventListener("pointercancel", () => { down = null; }); // the system took the gesture over
+  track.addEventListener("pointercancel", letGo); // the system took the gesture over
   track.addEventListener("keydown", (e) => {
     const d = {ArrowLeft: -5, ArrowRight: 5}[e.key];
     if (d) { e.preventDefault(); const t = clamp(audio.currentTime + d, 0, duration()); leaveLoop(rowAt(t)); audio.currentTime = t; }
@@ -1777,11 +1959,18 @@ $("go").addEventListener("submit", (e) => {
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
   setError("");
+  const open = $("login").querySelector("button");
+  if (open.disabled) return; // on its way
+  open.disabled = true;
+  open.textContent = "Opening…";
   let r;
   try {
     r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({passcode: $("passcode").value})});
   } catch {
     return setError("Could not reach the server.");
+  } finally {
+    open.disabled = false;
+    open.textContent = "Open";
   }
   if (!r.ok) return setError((await r.json().catch(() => ({}))).error || "Could not log in.");
   $("passcode").value = "";
@@ -1796,9 +1985,18 @@ $("login").addEventListener("submit", async (e) => {
 setSongsView(store.get("strum_songs_layout") ?? "grid");
 
 let lastHash = location.hash;
-window.addEventListener("hashchange", () => {
-  // a No puts the address back and stays in the edit
-  if (!mayDiscard("Leave and discard")) return history.replaceState(null, "", lastHash);
+let asking = false;
+window.addEventListener("hashchange", async () => {
+  if (unsaved()) { // the address stays with the edit until you say yes
+    const to = location.hash;
+    history.replaceState(null, "", lastHash);
+    if (asking) return;
+    asking = true;
+    const yes = await discard("Leave and discard");
+    asking = false;
+    if (!yes) return;
+    history.replaceState(null, "", to);
+  }
   lastHash = location.hash;
   settings.flush();
   if (editing) stopEditing(); // before the next page or song is drawn

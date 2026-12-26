@@ -1,6 +1,6 @@
 // Learning a song: its sections in the sheet, and playing it slower.
 import assert from "node:assert/strict";
-import {CHINESE, ETUDE, LANTERNS, chordOf, chordsOf, e2e, go, hidden, jump, near, openSong, overlaps, paused, play, ready, says, soon, startEditing, tapWord, text, visible}
+import {CHINESE, ETUDE, LANTERNS, chordOf, chordsOf, e2e, go, hidden, jump, near, openSong, overlaps, paused, play, ready, says, soon, startEditing, still, tapWord, text, visible}
   from "./helpers.mjs";
 
 const PHONE = {viewport: {width: 390, height: 844}}, SMALL = {viewport: {width: 320, height: 568}}, DESK = {viewport: {width: 1280, height: 800}}, SIDEWAYS = {viewport: {width: 812, height: 375}};
@@ -249,6 +249,7 @@ e2e("Speed", {}, (scenario) => {
       const wide = size.viewport.width, right = await page.locator("#loop").evaluate((b) => b.getBoundingClientRect().right);
       assert.ok(right <= wide, `the last one ends at ${right}`);
       await page.locator("#rate").click();
+      await still(page);
       const b = await page.locator("#speed-menu").boundingBox();
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= wide && b.y + b.height <= size.viewport.height, JSON.stringify(b));
       if (wide > 600) assert.deepEqual(await overlaps(page, ["#speed-menu", "#track"]), []); // on a phone it covers the player, like every menu there

@@ -1,6 +1,6 @@
 // What a keyboard or a screen reader needs, and that every page fits its window.
 import assert from "node:assert/strict";
-import {CHINESE, ETUDE, FLAT, HOSTILE, LANTERNS, chordOf, e2e, go, jump, menu, openSong, overlaps, paused, play, soon, startEditing, tapWord,
+import {CHINESE, ETUDE, FLAT, HOSTILE, LANTERNS, chordOf, e2e, go, jump, menu, openSong, overlaps, paused, play, soon, startEditing, still, tapWord,
   visible} from "./helpers.mjs";
 
 const LIST = "11111111-aaaa-4bbb-8ccc-000000000001", OTHER = "11111111-aaaa-4bbb-8ccc-000000000002";
@@ -87,6 +87,7 @@ e2e("Accessibility", {}, (scenario) => {
 
 e2e("Layout", {}, (scenario) => {
   const fits = async (page, what) => {
+    await still(page);
     const over = await page.evaluate(() => [document.documentElement, document.getElementById("main")].flatMap((e) =>
       (e.scrollWidth > e.clientWidth ? [`${e.tagName} is ${e.scrollWidth} wide in ${e.clientWidth}`] : [])));
     assert.deepEqual(over, [], what);
@@ -189,6 +190,7 @@ e2e("Layout", {}, (scenario) => {
         assert.deepEqual(past, [], `${mode}: chords past the edge`);
         for (const t of [.5, 2.5, 4.5, 6.5]) { // each of the four in turn
           await jump(page, t);
+          await still(page);
           const {name, letters, shape, next} = await page.evaluate(() => {
             const box = (id) => { // what is drawn, also where it sticks out of its element
               const range = document.createRange();
