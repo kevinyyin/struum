@@ -111,7 +111,7 @@ def fake_models(monkeypatch, tmp_path, title="T"):
     line = {"start": 0.5, "end": 3.0, "words": [{"text": "hi", "start": 0.5, "end": 1.0}]}
     monkeypatch.setattr(pipeline, "download", download)
     monkeypatch.setattr(pipeline, "separate", separate)
-    monkeypatch.setattr(pipeline, "detect_chords", lambda f: [])
+    monkeypatch.setattr(pipeline, "detect_chords", lambda f: ([], [], 10.0))
     monkeypatch.setattr(pipeline, "detect_beats", lambda f: (beats, beats[::4]))
     monkeypatch.setattr(pipeline, "fetch_lyrics", lambda artist, title, duration: None)
     monkeypatch.setattr(pipeline, "word_times", lambda vocals, lrc: ([line], "en"))
@@ -189,7 +189,7 @@ def test_words_and_chords_run_side_by_side_and_a_cancel_waits_for_the_words(monk
         return [], "en"
 
     monkeypatch.setattr(pipeline, "word_times", word_times)
-    monkeypatch.setattr(pipeline, "detect_chords", lambda f: (together.wait(), [])[1])
+    monkeypatch.setattr(pipeline, "detect_chords", lambda f: (together.wait(), ([], [], 10.0))[1])
 
     def cancel_after_chords(i, step):
         if i == 2 and words_started.is_set():

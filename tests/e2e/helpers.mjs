@@ -86,6 +86,8 @@ async function startLocal() {
     sheet: (id) => send("GET", `/data/${id}/sheet.json`),
     playlists: async () => (await send("GET", "/api/playlists")).playlists,
     setPlaylists: async (playlists) => send("PUT", "/api/playlists", {playlists, etag: (await send("GET", "/api/playlists")).etag}),
+    settings: async () => (await send("GET", "/api/settings")).songs,
+    setSettings: async (songs) => send("PUT", "/api/settings", {songs}),
     // a job left running would refuse the next test's
     finish: async (jobs) => {
       for (const id of jobs) {
@@ -103,7 +105,7 @@ async function startHosted() {
   const tell = (body) => fetch(`${url}/__test`, {method: "POST", body: JSON.stringify(body)});
   const read = async (path) => (await fetch(`${url}/__test/${path}`)).json();
   const put = (path, value) => tell({put: {path, value}});
-  const asMade = {"library.json": await read("library.json"), "queue.json": [], "playlists.json": [], "auth/failures.json": []};
+  const asMade = {"library.json": await read("library.json"), "queue.json": [], "playlists.json": [], "settings.json": {}, "auth/failures.json": []};
   for (const {video_id: id} of asMade["library.json"]) asMade[`songs/${id}/sheet.json`] = await read(`songs/${id}/sheet.json`);
   return {
     url, stop, read, put,

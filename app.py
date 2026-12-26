@@ -357,6 +357,30 @@ def playlists_put(body: Playlists):
     return json.loads(out.stdout)
 
 
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    songs: dict
+
+
+# How each song is played (capo, easy chords, section names), shared the same way (scripts/settings.mjs).
+@app.get("/api/settings")
+def settings_get():
+    out = node_script("settings.mjs", "get", timeout=30)
+    if out.returncode != 0:
+        log.warning("settings: %s", out.stderr.strip()[-300:])
+        raise HTTPException(502, "Could not load your settings.")
+    return json.loads(out.stdout)
+
+
+@app.put("/api/settings")
+def settings_put(body: Settings):
+    out = node_script("settings.mjs", "put", timeout=30, stdin=json.dumps(body.songs))
+    if out.returncode != 0:
+        log.warning("settings: %s", out.stderr.strip()[-300:])
+        raise HTTPException(502, "Could not save your settings.")
+    return json.loads(out.stdout)
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")

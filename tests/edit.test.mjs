@@ -138,3 +138,14 @@ test("removing the first chord of an intro row through a save leaves the later o
   const out = applyChordEdits(sheet(), [{ row: 0, word: null, names: ["C"] }]);
   assert.deepEqual(out.rows[0].chords, [{ time: 2, name: "C" }]);
 });
+
+test("an edit clears the unsure marks in its slot, except those it says still stand", () => {
+  const doc = sheet();
+  doc.rows[0].chords = [{ time: 0, name: "G", unsure: true }, { time: 2, name: "C", unsure: true }];
+  doc.rows[1].words[0].chords[0].unsure = true;
+  const out = applyChordEdits(doc, [{ row: 0, word: null, names: ["G", "D"], unsure: [0] }]);
+  assert.deepEqual(out.rows[0].chords, [{ time: 0, name: "G", unsure: true }, { time: 2, name: "D" }]);
+  assert.equal(out.rows[1].words[0].chords[0].unsure, true); // not looked at
+  assert.deepEqual(applyChordEdits(doc, [{ row: 1, word: 0, names: ["G"] }]).rows[1].words[0].chords, [{ time: 4.2, name: "G" }]); // right as it was
+  for (const unsure of [5, "0", Array(9).fill(0)]) assert.throws(() => applyChordEdits(doc, [{ row: 1, word: 0, names: ["G"], unsure }]), EditError);
+});

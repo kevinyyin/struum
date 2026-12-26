@@ -3,6 +3,8 @@
 /app.py
 /pipeline.py
 /sheet.py
+/beats.py
+/surer.py
 /requirements.txt
 /requirements.lock
 /pytest.ini

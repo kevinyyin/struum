@@ -12,6 +12,7 @@ DATA.mkdir(parents=True, exist_ok=True)
 for name in ("BLOB_READ_WRITE_TOKEN", "FORCE_TRANSCRIBE"):  # never the owner's own store
     os.environ.pop(name, None)
 os.environ["STRUM_PLAYLISTS_FILE"] = str(DATA / "playlists.json")
+os.environ["STRUM_SETTINGS_FILE"] = str(DATA / "settings.json")
 os.environ.setdefault("SPOTIFY_CLIENT_ID", "test-client")
 
 import pipeline, sheet  # noqa: E402
@@ -37,6 +38,7 @@ def every(gap, names, end):
 def song(vid, title, artist, lines, chords, duration, made, **more):
     return {"video_id": vid, "url": pipeline.WATCH + vid, "title": title, "artist": artist, "duration": float(duration),
             "art": "", "made": made, "language": "en", "lyrics_source": "lrclib", "bpm": 96.0, "beats_per_bar": 4,
+            "beats": [round(i * .625, 3) for i in range(int(duration / .625))], "bars": list(range(0, int(duration / .625), 4)),
             "strum": sheet.suggest_strum(96, 4), "rows": sheet.build_rows(lines, chords, duration)} | more
 
 
@@ -89,7 +91,7 @@ def separate(audio, dest, alive=lambda: None):
 
 def chords(f):
     time.sleep(STEP)
-    return [{"start_time": t, "chord": c} for t, c in ((0, "G:maj"), (4, "D:maj"), (8, "E:min"), (12, "C:maj"))]
+    return [{"start_time": t, "chord": c} for t, c in ((0, "G:maj"), (4, "D:maj"), (8, "E:min"), (12, "C:maj"))], [], 10.0
 
 
 pipeline.video_info = lambda vid: {"duration": 20, "title": "The Fakes - New Song (Official Video)", "artist": None, "track": None}
@@ -98,6 +100,10 @@ pipeline.download, pipeline.separate, pipeline.detect_chords = download, separat
 pipeline.detect_beats = lambda f: ([i * .5 for i in range(40)], [i * 2.0 for i in range(10)])
 pipeline.fetch_lyrics = lambda artist, title, duration: None
 pipeline.word_times = lambda vocals, lrc: ([line(2, .4, "a brand new song was made just now"), line(8, .4, "and here it is")], "en")
+
+import surer  # noqa: E402
+import numpy as np  # noqa: E402
+surer.trust = lambda probs: np.eye(25)[np.repeat([7, 2, 16, 0, 0], 40)]  # sure of G, D, Em and C
 
 import uvicorn  # noqa: E402
 import app  # noqa: E402

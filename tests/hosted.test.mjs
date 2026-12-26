@@ -7,6 +7,7 @@ import { GET as data } from "../api/data.js";
 import { GET as library } from "../api/library.js";
 import { GET as queueGet, POST as queuePost } from "../api/queue.js";
 import { GET as playlistsGet, PUT as playlistsPut } from "../api/playlists.js";
+import { GET as settingsGet, PUT as settingsPut } from "../api/settings.js";
 import { PUT as chordsPut } from "../api/chords.js";
 
 const req = (url, cookie, init = {}) => new Request(url, { ...init, headers: { ...(cookie ? { cookie } : {}), ...(init.headers || {}) } });
@@ -103,6 +104,7 @@ test("a body that is not an object is a bad request, never a crash, and changes 
     for (const body of NOT_OBJECTS) {
       assert.equal((await queuePost(send("POST", "/api/queue", body))).status, 400, `queue: ${body}`);
       assert.equal((await playlistsPut(send("PUT", "/api/playlists", body))).status, 400, `playlists: ${body}`);
+      assert.equal((await settingsPut(send("PUT", "/api/settings", body))).status, 400, `settings: ${body}`);
       assert.equal((await chordsPut(send("PUT", CHORDS, body))).status, 400, `chords: ${body}`);
     }
     assert.equal(JSON.stringify(files), before);
@@ -131,9 +133,10 @@ test("while the store is down, every read and save says so with a 503", async ()
     const saves = {
       "a song request": () => queuePost(send("POST", "/api/queue", JSON.stringify({ title: "Sofia", artist: "Clairo", duration: 188 }))),
       "saving playlists": () => playlistsPut(send("PUT", "/api/playlists", JSON.stringify({ playlists: [], etag: null }))),
+      "saving settings": () => settingsPut(send("PUT", "/api/settings", JSON.stringify({ songs: { CGj85pVzRJs: { capo: 1, transpose: 0, at: 5 } } }))),
       "saving chords": () => chordsPut(send("PUT", CHORDS, JSON.stringify({ ops: [{ row: 0, word: null, names: ["C"] }] }))),
     };
-    const reads = { playlists: () => playlistsGet(send("GET", "/api/playlists")), queue: () => queueGet(send("GET", "/api/queue")) };
+    const reads = { settings: () => settingsGet(send("GET", "/api/settings")), playlists: () => playlistsGet(send("GET", "/api/playlists")), queue: () => queueGet(send("GET", "/api/queue")) };
     const all503 = async (calls, when) => {
       for (const [what, call] of Object.entries(calls)) {
         const answer = await call();

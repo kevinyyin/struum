@@ -120,7 +120,7 @@ e2e("Playlists", {}, (scenario) => {
     await server.setPlaylists(warmUp(ETUDE, CHINESE));
     await openSong(page, ETUDE, LIST);
     await jump(page, 10.5);
-    await play(page);
+    await page.locator("#play").click(); // not play(): the song may be over before it looks
     await ready(page, "灯火");
     await page.waitForFunction(() => { const a = document.getElementById("audio"); return !a.paused && a.currentTime > .2 && a.currentTime < 8; });
     assert.match(await text(page, "#pl-context"), /2 of 2/);
@@ -134,7 +134,7 @@ e2e("Playlists", {}, (scenario) => {
     await page.addInitScript((id) => localStorage.setItem("strum_capo", JSON.stringify({[id]: [3, 0]})), CHINESE);
     await openSong(page, ETUDE, LIST);
     await jump(page, 10.5);
-    await play(page);
+    await page.locator("#play").click(); // not play(): the song may be over before it looks
     await ready(page, "灯火");
     const note = page.getByRole("button", {name: "Move the capo to 3, then press play"});
     await note.waitFor();

@@ -130,12 +130,28 @@ e2e("The hosted copy", {hosted: true}, (scenario) => {
     await soon(async () => assert.deepEqual(await listed(page, "#pls-list"), ["Old list"]));
   });
 
+  scenario("the capo and the section names are saved on the website, behind the passcode", async ({page, server, expect}) => {
+    await login(page, expect);
+    assert.equal((await fetch(`${server.url}/api/settings`)).status, 401);
+    await openSong(page);
+    await page.locator("#capo-up").click();
+    await startEditing(page);
+    await page.locator("#sheet .label button").first().click();
+    await page.locator("#eb-name").fill("Opening");
+    await page.locator("#eb-name").press("Enter");
+    await page.locator("#eb-save").click();
+    await soon(async () => {
+      const mine = (await server.read("settings.json"))[LANTERNS];
+      assert.deepEqual([mine?.capo, mine?.parts?.[0].name], [1, "Opening"]);
+    });
+  });
+
   scenario("while the store is down, every request gets a 503 that says so", async ({page, server, expect}) => {
     expect(/\/api\//);
     await login(page, expect);
     await server.down({reads: true, writes: true});
     for (const [method, path, data] of [["GET", "/api/library"], ["POST", "/api/queue", {title: "Sofia", artist: "Clairo", duration: 188}],
-      ["PUT", "/api/playlists", {playlists: [], etag: null}], ["PUT", `/api/songs/${LANTERNS}/chords`, {ops: [{row: 0, word: null, names: ["C"]}]}]]) {
+      ["GET", "/api/settings"], ["PUT", "/api/settings", {songs: {}}], ["PUT", "/api/playlists", {playlists: [], etag: null}], ["PUT", `/api/songs/${LANTERNS}/chords`, {ops: [{row: 0, word: null, names: ["C"]}]}]]) {
       const answer = await page.request.fetch(path, {method, data});
       assert.equal(answer.status(), 503, `${method} ${path}`);
       const {error} = await answer.json();

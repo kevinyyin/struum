@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
+import beats as counting
 import sheet
 
 DATA = Path(__file__).parent / "data"
@@ -243,9 +244,32 @@ def separate(audio: Path, dest: Path, alive: Callable[[], None] = lambda: None) 
     raise RuntimeError("demucs failed: " + err[-500:])
 
 
-def detect_chords(no_vocals: Path) -> list[dict]:
-    from lv_chordia import chord_recognition  # package re-exports the function over the submodule name
-    return chord_recognition(str(no_vocals))
+def detect_chords(no_vocals: Path) -> tuple[list[dict], list, float]:
+    """The chords, and what the package's own chord_recognition() throws away: how much the model believed each answer,
+    frame by frame, and how many frames there are in a second."""
+    import importlib.resources
+    import numpy as np
+    from lv_chordia.chord_recognition import (CQTV2, DEFAULT_HOP_LENGTH, DEFAULT_SR, MODEL_NAMES, ChordNet, DataEntry,
+                                              NetworkInterface, XHMMDecoder, io)
+    entry = DataEntry()
+    entry.prop.set("sr", DEFAULT_SR)
+    entry.prop.set("hop_length", DEFAULT_HOP_LENGTH)
+    entry.append_file(str(no_vocals), io.MusicIO, "music")
+    entry.append_extractor(CQTV2, "cqt")
+    answers = [NetworkInterface(ChordNet(None), m, load_checkpoint=False).inference(entry.cqt) for m in MODEL_NAMES]
+    probs = [np.mean([a[i] for a in answers], axis=0) for i in range(len(answers[0]))]
+    with importlib.resources.path("lv_chordia.data", "submission_chord_list.txt") as f:
+        found = XHMMDecoder(template_file=str(f)).decode_to_chordlab(entry, probs, False)
+    return ([{"start_time": round(float(a), 2), "end_time": round(float(b), 2), "chord": str(c)} for a, b, c in found],
+            probs, DEFAULT_SR / DEFAULT_HOP_LENGTH)
+
+
+def keep_heard(folder: Path, segments: list, probs: list, fps: float, beats: list, downbeats: list) -> None:
+    """The models' own answers, beside the song on this Mac only (about 2 MB; sync.mjs never sends it). A better rule can
+    then be tried on every song without separating and listening again."""
+    import numpy as np
+    np.savez_compressed(folder / "heard.npz", segments=json.dumps(segments), fps=fps, beats=beats, downbeats=downbeats,
+                        **{f"probs{i}": np.asarray(p, dtype="float16") for i, p in enumerate(probs)})
 
 
 def detect_beats(no_vocals: Path) -> tuple[list[float], list[float]]:
@@ -363,23 +387,27 @@ def run(request: dict, progress: Callable[[int, str], None]) -> dict:
         # "with" waits for the words thread, so a cancel or an error never removes files it is still reading.
         with ThreadPoolExecutor(1) as pool:
             words = pool.submit(lyric_words, vocals, artist, title, duration)
-            segments = detect_chords(no_vocals)
+            segments, probs, fps = detect_chords(no_vocals)
             progress(2, STEPS[2])
             beats, downbeats = detect_beats(no_vocals)
             progress(3, STEPS[3])
             lrc, lines, language = words.result()
         progress(4, STEPS[4])
-        bpm, beats_per_bar = sheet.tempo(beats, downbeats)
+        chords = sheet.clean_chords(segments, beats)
+        if chords:
+            import surer
+            chords, _ = surer.check(chords, surer.trust(probs), fps, duration)
+        count = counting.count(beats, downbeats)
         doc = {"video_id": vid, "url": WATCH + vid, "title": title, "artist": artist, "duration": duration, "art": request.get("art") or "", "made": time.time(),
                "language": language,
                "lyrics_source": "none" if not lines else "lrclib" if lrc else "transcribed",
-               "bpm": float(bpm), "beats_per_bar": int(beats_per_bar),
-               "strum": sheet.suggest_strum(bpm, beats_per_bar),
-               "rows": sheet.build_rows(lines, sheet.clean_chords(segments, beats), duration)}
+               **count, "strum": sheet.suggest_strum(count["bpm"], count["beats_per_bar"]),
+               "rows": sheet.build_rows(lines, chords, duration)}
         text = json.dumps(doc, ensure_ascii=False)
         (work / "sheet.json").write_text(text, encoding="utf-8")
         (work / "sheet.txt").write_text(sheet.render_txt(doc), encoding="utf-8")
         (work / "sheet.html").write_text(sheet.render_html(doc), encoding="utf-8")
+        keep_heard(work, segments, probs, fps, beats, downbeats)
         shutil.rmtree(work / "htdemucs")
         if folder.exists():  # made again: the old sheet stayed in place until now, and is kept in the trash
             trash(vid)

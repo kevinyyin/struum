@@ -65,6 +65,23 @@ export function spelling(names) {
   return [1, 3, 5, 6, 8, 10].includes(key) ? FLAT : [0, 2, 7].includes(key) ? MIXED : SHARP;
 }
 
+// The chord without its colour or bass: Cmaj7, Cadd9, C7 and C/E are C, Am7 is Am. Diminished and augmented stay what they are.
+export function basic(name) {
+  const m = PARSE.exec(name);
+  return m ? m[1] + (/^(?:dim|aug|m(?!aj))/.exec(m[2])?.[0] ?? "") : name;
+}
+// The two barre chords still left most often once the capo is right have an easier chord that fits in their place.
+const EASIER = {Bm: "Bm7", F: "Fmaj7"};
+export const easyName = (name) => EASIER[basic(name)] ?? basic(name);
+// The sheet's rows without the chords that would only repeat the easy one before them in the line.
+export function easyRows(rows) {
+  return rows.map((row) => {
+    let before = "";
+    const keep = (chords) => chords.filter((c) => { const again = basic(c.name) === before; before = basic(c.name); return !again; });
+    return row.type === "instrumental" ? {...row, chords: keep(row.chords)} : {...row, words: row.words.map((w) => ({...w, chords: keep(w.chords)}))};
+  });
+}
+
 const OPEN = /^(?:[CAGED]7?|[AED]m7?)$/;
 
 export function suggestCapo(names) {
@@ -94,6 +111,9 @@ function fromBass(p, bass) {
   return i > 0 ? {...p, frets: p.frets.map((f, k) => (k < i ? -1 : f))} : p;
 }
 
+// A common open shape the dataset leaves out.
+const MORE = {Bm7: [{frets: [-1, 2, 0, 2, 0, 2], fingers: [0, 1, 0, 2, 0, 3], baseFret: 1, barres: []}]};
+
 // How awkward a shape is; lower is easier. A wrong bass, muted strings (cheap right above the bass, dear anywhere else),
 // the fret span, a barre and playing far up the neck all cost. Ties keep the dataset's order.
 function cost(p, bass) {
@@ -105,7 +125,7 @@ function cost(p, bass) {
   if (held.length) c += Math.max(...held) - Math.min(...held) + 1 + Math.max(0, Math.max(...held) - 4);
   return c + (p.barres?.length ? 2 : 0);
 }
-const pick = (chord, bass) => chord && chord.positions.map((p) => fromBass(p, bass)).reduce((x, y) => (cost(y, bass) < cost(x, bass) ? y : x));
+const pick = (chord, bass) => chord && [...chord.positions, ...MORE[chord.key + chord.suffix] ?? []].map((p) => fromBass(p, bass)).reduce((x, y) => (cost(y, bass) < cost(x, bass) ? y : x));
 
 // A slash chord gets its own shape where the dataset has one (every major and minor does).
 // Otherwise it gets the plain chord's shape, marked noBass so the page can say so.

@@ -68,6 +68,8 @@ e2e("Accessibility", {}, (scenario) => {
     await openSong(page);
     await page.locator("#tab-strum").focus();
     await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "easy");
+    await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.id), "panel-chords");
   });
 

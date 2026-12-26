@@ -1,6 +1,5 @@
 import html
 import unicodedata
-from collections import Counter
 from statistics import median
 
 QUALITY = {
@@ -49,20 +48,14 @@ def clean_chords(segments: list[dict], beats: list[float]) -> list[dict]:
     return out
 
 
-def tempo(beats: list[float], downbeats: list[float]) -> tuple[float, int]:
-    if len(beats) < 2:
-        return 0.0, 4
-    counts = Counter(
-        sum(a <= b < c for b in beats) for a, c in zip(downbeats, downbeats[1:]))
-    per_bar = counts.most_common(1)[0][0] if counts else 4
-    return round(60 / _gap(beats), 1), 4 if per_bar == 2 else per_bar  # beat-this marks half-bars in slow 4/4
-
-
 def suggest_strum(bpm: float, beats_per_bar: int) -> str:
+    """beats_per_bar as in beats.count(): 6 is 6/8, where bpm counts two to a bar; 0 is not known."""
+    if beats_per_bar == 6:
+        return "D D U  D D U"
     if beats_per_bar == 3:
         return "D  D U  D U"
     if beats_per_bar != 4:
-        return "D on every beat"
+        return ""
     if bpm < 90:
         return "D  D U  U D U"
     if bpm <= 140:
@@ -96,10 +89,10 @@ def build_rows(lines: list[dict], changes: list[dict], duration: float) -> list[
         words = [{"text": w["text"], "start": w["start"], "chords": []} for w in line["words"]]
         for c in (c for c in changes if owner(c) is line):
             nearest = min(words, key=lambda w: abs(w["start"] - c["time"]))
-            nearest["chords"].append({"name": c["name"], "time": c["time"]})
+            nearest["chords"].append(dict(c))
         sounding = [c for c in changes if c["time"] <= line["start"]]
         if sounding and not words[0]["chords"]:
-            words[0]["chords"].append({"name": sounding[-1]["name"], "time": line["start"]})
+            words[0]["chords"].append({**sounding[-1], "time": line["start"]})
         rows.append({"type": "lyrics", "start": line["start"], "end": line["end"],
                      "words": words})
     free.extend(loose)
@@ -126,8 +119,9 @@ def _wide(ch: str) -> bool:
 
 
 def _header(sheet: dict) -> list[str]:
-    return [sheet["title"], sheet["artist"], sheet["url"],
-            f"{sheet['bpm']} BPM, {sheet['beats_per_bar']} beats per bar, strum: {sheet['strum']}"]
+    n = sheet["beats_per_bar"]
+    known = [sheet["bpm"] and f"{sheet['bpm']:g} BPM", n and ("6/8" if n == 6 else f"{n} beats per bar"), sheet["strum"] and f"strum: {sheet['strum']}"]
+    return [sheet["title"], sheet["artist"], sheet["url"], ", ".join(k for k in known if k)]
 
 
 def render_txt(sheet: dict) -> str:

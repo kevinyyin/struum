@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SHARP, FLAT, transpose, spelling, suggestCapo, findFingering, diagramSvg } from "../static/chords.js";
+import { SHARP, FLAT, transpose, spelling, suggestCapo, basic, easyName, easyRows, findFingering, diagramSvg } from "../static/chords.js";
 
 test("transpose", () => {
   assert.equal(transpose("C", 2), "D");
@@ -83,4 +83,27 @@ test("every chord the models can name has a fingering and a clean diagram", () =
     if (/NaN|undefined|null|Infinity/.test(svg)) broken.push(name);
   }
   assert.deepEqual(broken, []);
+});
+
+test("easy chords keep only the basic chord", () => {
+  const want = {Cmaj7: "C", Cadd9: "C", C7: "C", "C/E": "C", Csus4: "C", C6: "C", "G/B": "G", "F#7sus4": "F#", Am7: "Am", "Am7/G": "Am", Am: "Am", "C#m7b5": "C#m", CmMaj7: "Cm",
+    Bdim7: "Bdim", Caug: "Caug", "Bb": "Bb", Ebmaj9: "Eb"};
+  for (const [name, easy] of Object.entries(want)) assert.equal(basic(name), easy, name);
+  assert.deepEqual(["Bm", "Bm/F#", "Bm7", "F", "Fmaj7", "F7", "F#m", "Bbm", "Fm"].map(easyName), ["Bm7", "Bm7", "Bm7", "Fmaj7", "Fmaj7", "Fmaj7", "F#m", "Bbm", "Fm"]);
+});
+
+test("Bm7 and Fmaj7 have shapes without a barre", () => {
+  const db = JSON.parse(readFileSync(new URL("../static/guitar.json", import.meta.url)));
+  assert.deepEqual(findFingering(db, "Bm7").frets, [-1, 2, 0, 2, 0, 2]);
+  assert.deepEqual(findFingering(db, "Fmaj7").frets, [-1, -1, 3, 2, 1, 0]);
+});
+
+test("an easy chord that repeats the one before it in the line is left out", () => {
+  const c = (name, time) => ({name, time}), names = (row) => row.type === "instrumental" ? row.chords.map((x) => x.name) : row.words.map((w) => w.chords.map((x) => x.name).join(" "));
+  const rows = [
+    {type: "instrumental", chords: [c("C", 0), c("Cmaj7", 1), c("G/B", 2), c("Cadd9", 3)]},
+    {type: "lyrics", words: [{text: "a", chords: [c("Cmaj7", 4)]}, {text: "b", chords: []}, {text: "c", chords: [c("C", 5), c("Am7", 6)]}, {text: "d", chords: [c("Am", 7)]}]}];
+  const before = JSON.stringify(rows);
+  assert.deepEqual(easyRows(rows).map(names), [["C", "G/B", "Cadd9"], ["Cmaj7", "", "Am7", ""]]); // a new line says its first chord again
+  assert.equal(JSON.stringify(rows), before);
 });

@@ -1,4 +1,7 @@
-import {SHARP, CHORD, transpose, spelling, retime, suggestCapo, findFingering, diagramSvg} from "/static/chords.js";
+import {SHARP, CHORD, transpose, spelling, retime, suggestCapo, basic, easyName, easyRows, findFingering, diagramSvg} from "/static/chords.js";
+import {sections, spans} from "/static/sections.js";
+import {songSettings} from "/static/settings.js";
+import {clicks, countIn, wakeClicks} from "/static/count.js";
 import {tidy} from "/static/tidy.js";
 import {listen, STRINGS, IN_TUNE} from "/static/tuner.js";
 import {THEMES, themeId, swatch, constellation, paintTheme} from "/static/themes.js";
@@ -31,13 +34,15 @@ const store = {
 let theme = themeId(store.get("strum_theme"));
 paintTheme(theme);
 
-// How you play each song, {video_id: [capo, transpose]}.
-// shortcut: kept in this browser only, move it to the server if it should follow you between the Mac and the phone
-const tunings = () => JSON.parse(store.get("strum_capo") || "{}"); // read each time, so two open tabs don't undo each other
-const tuningOf = (id) => tunings()[id] || [0, 0];
+// How you play each song: capo, transpose, easy chords, section names. Shared by your devices.
+const settings = songSettings(store, (ids) => {
+  drawLibrary(); // a song's capo is in the list
+  if (ids.includes(current.sheet?.video_id) && !editing) { readSettings(); redrawSheet(); }
+});
 
 let rowEls = [], chordEls = [], segEls = [];
 let activeRow = -1, activeChord = null;
+let parts = []; // the song's sections, [{name, from, to}], row indices like the loop's
 let loop = null; // {from, to} row indices, inclusive
 let scale = SHARP; // spelling follows the displayed key; set in refresh
 let db = null;
@@ -142,7 +147,7 @@ const coverOf = (id, big = false) => {
 const thumb = (id, big) => tile(coverOf(id, big));
 
 // A song's second line in lists: the artist, and the capo you use if any.
-const who = (s) => { const [capo] = tuningOf(s.video_id); return (tidy(s.title, s.artist).artist || "YouTube") + (capo ? ` · Capo ${capo}` : ""); };
+const who = (s) => { const {capo} = settings.of(s.video_id); return (tidy(s.title, s.artist).artist || "YouTube") + (capo ? ` · Capo ${capo}` : ""); };
 
 function songLink(s, cls, bigCover = false) {
   const a = el("a", cls);
@@ -535,7 +540,7 @@ function drawMenu() {
 }
 // Every menu and the button that opens it. One "More" button holds the things you do now and then; Add to playlist and
 // Theme swap its menu for their own.
-const MENUS = {"more-menu": "more", "pl-menu": "more", "theme-menu": "more", "look-menu": "songs-view"};
+const MENUS = {"more-menu": "more", "pl-menu": "more", "theme-menu": "more", "look-menu": "songs-view", "speed-menu": "rate"};
 const openedMenu = () => Object.keys(MENUS).find((id) => !$(id).hidden);
 const closeMenu = () => { for (const [id, button] of Object.entries(MENUS)) { $(id).hidden = true; $(button).setAttribute("aria-expanded", "false"); } };
 const openMenu = (id) => {
@@ -547,7 +552,7 @@ const openMenu = (id) => {
 $("more").onclick = () => (openedMenu() ? closeMenu() : openMenu("more-menu"));
 $("add-pl").onclick = () => { drawMenu(); openMenu("pl-menu"); };
 $("more-menu").addEventListener("click", (e) => { const o = e.target.closest(".opt"); if (o && !o.hasAttribute("aria-haspopup")) closeMenu(); });
-document.addEventListener("click", (e) => { if (e.target.isConnected && !e.target.closest(".addpl, .lookbox")) closeMenu(); }); // a redrawn option is no longer on the page
+document.addEventListener("click", (e) => { if (e.target.isConnected && !e.target.closest(".addpl, .lookbox, .ratebox")) closeMenu(); }); // a redrawn option is no longer on the page
 for (const menu of [$("more-menu"), $("pl-menu")]) menu.addEventListener("keydown", (e) => {
   const d = {ArrowDown: 1, ArrowUp: -1}[e.key];
   if (!d) return;
@@ -574,9 +579,7 @@ $("delete-song").onclick = async () => {
   if (editing) stopEditing(); // nothing left to save them to
   sheets.delete(id);
   if (fresh.delete(id)) saveFresh();
-  const all = tunings();
-  delete all[id];
-  store.set("strum_capo", JSON.stringify(all));
+  settings.set(id, {capo: 0, transpose: 0, easy: false, parts: null});
   current.sheet = null;
   await Promise.all([loadLibrary(), reloadPlaylists()]); // the server took it out of the playlists too
   location.hash = "#/";
@@ -650,10 +653,15 @@ $("tn-start").onclick = async () => {
 /* ---------- chord editing ---------- */
 
 // While editing, the sheet is drawn from a working copy; nothing is saved until Save sends the changed slots.
-let editing = null; // {rows, sel: {r, w, i} | null}
+let editing = null; // {rows, names: first row of each section -> its name, sel: {r, w, i} | {part: row} | null}
 let sending = null; // the edit whose Save is on its way to the server
 const slotChords = (rows, r, w) => (w === null ? rows[r].chords : rows[r].words[w].chords);
 const slotKey = (r, w) => `${r}:${w ?? "-"}`;
+
+const written = (chords) => chords.map((c) => c.name + (c.unsure ? "?" : "")).join("|");
+// The chords Strum was not sure of, in the order of the song: [{r, w, i, time}].
+const unsureChords = () => editing.rows.flatMap((row, r) => (row.type === "instrumental" ? [null] : row.words.map((_, k) => k))
+  .flatMap((w) => slotChords(editing.rows, r, w).flatMap((c, i) => (c.unsure ? [{r, w, i, time: c.time}] : []))));
 
 function changedSlots() {
   const out = new Map(); // key -> names
@@ -661,18 +669,29 @@ function changedSlots() {
   editing.rows.forEach((row, r) => {
     const slots = row.type === "instrumental" ? [null] : row.words.map((_, k) => k);
     for (const w of slots) {
-      const now = slotChords(editing.rows, r, w).map((c) => c.name), was = slotChords(current.sheet.rows, r, w).map((c) => c.name);
-      if (now.join("|") !== was.join("|")) out.set(slotKey(r, w), {r, w, names: now});
+      const now = slotChords(editing.rows, r, w), was = slotChords(current.sheet.rows, r, w);
+      if (written(now) !== written(was)) out.set(slotKey(r, w), {r, w, names: now.map((c) => c.name), unsure: now.flatMap((c, i) => (c.unsure ? [i] : []))});
     }
   });
   return out;
 }
 
+const PART_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Instrumental", "Outro"];
+const partNames = (list) => new Map(list.map((p) => [p.from, p.name]));
+const ownNames = () => partNames(sections(current.sheet.rows, settings.of(current.sheet.video_id).parts));
+// The rows whose section name was given, changed or taken away in this edit.
+function changedParts() {
+  if (!editing) return [];
+  const was = ownNames(), now = editing.names;
+  return [...new Set([...was.keys(), ...now.keys()])].filter((r) => was.get(r) !== now.get(r));
+}
+
 function startEditing() {
   if (sending) return setError("Your last chord changes are still being saved. Try again in a moment.");
-  editing = {rows: structuredClone(current.sheet.rows), sel: null};
+  editing = {rows: structuredClone(current.sheet.rows), names: ownNames(), sel: null};
+  lastUnsure = -1;
   hideChord();
-  audio.pause();
+  pause();
   document.body.classList.add("editing-chords");
   $("player").hidden = true;
   $("editbar").hidden = false;
@@ -684,6 +703,7 @@ function stopEditing() {
   document.body.classList.remove("editing-chords");
   $("editbar").hidden = true;
   $("player").hidden = view !== "song";
+  readSettings(); // another device may have changed them meanwhile
   redrawSheet();
 }
 
@@ -701,9 +721,12 @@ function redrawEditing() {
   refresh();
   activeRow = -2; // the rows are new: mark the playing line again
   highlight(audio.currentTime);
-  const n = changedSlots().size;
-  $("eb-msg").textContent = n ? `${n} ${n === 1 ? "change" : "changes"} not saved yet. Tap a chord or a word to keep going.`
-    : "Tap a chord to change it, or a word to add one.";
+  const n = changedSlots().size + changedParts().length;
+  $("eb-msg").textContent = n ? `${n} ${n === 1 ? "change" : "changes"} not saved yet. Tap a chord, a word or a section name to keep going.`
+    : "Tap a chord or a section name to change it, or a word to add a chord.";
+  const left = unsureChords().length;
+  $("eb-next").hidden = !left;
+  if (left && !n) $("eb-msg").textContent = `${left} unsure ${left === 1 ? "chord" : "chords"}, marked ?. Tap anything to change it.`;
   $("eb-idle").hidden = !!editing.sel;
   $("eb-edit").hidden = !editing.sel;
 }
@@ -713,30 +736,78 @@ function selectSlot(r, w, i) {
   editing.sel = {r, w, i};
   redrawEditing();
   const c = slotChords(editing.rows, r, w)[i];
-  $("eb-name").value = c ? transpose(c.name, current.shift, scale) : "";
-  $("eb-name").removeAttribute("aria-invalid");
-  $("eb-remove").hidden = !c;
   // quick picks: the chords already in this song, as shown
-  $("eb-chips").replaceChildren(...[...new Set(chordEls.map((x) => x.textContent))].slice(0, 12).map((name) => {
-    const b = el("button", "", name);
-    b.type = "button";
-    b.onclick = () => { $("eb-name").value = name; $("eb-edit").requestSubmit(); };
-    return b;
-  }));
-  $("eb-name").focus();
+  openField("Chord", c && shownName(c.name), [...new Set(chordEls.map((x) => x.textContent))].slice(0, 12));
+  if (editing.names.has(r)) return;
+  const start = el("button", "part", "Start a section here");
+  start.type = "button";
+  start.onclick = () => selectPart(r);
+  $("eb-chips").prepend(start);
 }
 
-function setSlot(names) {
-  const {r, w} = editing.sel;
-  const row = editing.rows[r], holder = w === null ? row : row.words[w];
-  // shown while editing only; the server sets the saved times, in the same way
-  holder.chords = retime(holder.chords, names, holder.start ?? row.start, (w === null ? null : row.words[w + 1]?.start) ?? row.end);
+// The section that starts at row r: rename it, take its name away, or start one.
+function selectPart(r) {
+  if (sending) return;
+  editing.sel = {part: r};
+  redrawEditing();
+  openField("Section", editing.names.get(r), PART_NAMES);
+}
+
+function openField(what, value, picks) {
+  const field = $("eb-name"), chord = what === "Chord";
+  $("eb-what").textContent = chord ? "Chord" : "Section name";
+  field.placeholder = chord ? "C, Am7, G/B" : "Verse";
+  field.maxLength = chord ? 14 : 24;
+  field.autocapitalize = chord ? "characters" : "words";
+  field.value = value ?? "";
+  field.removeAttribute("aria-invalid");
+  $("eb-remove").hidden = !value;
+  $("eb-chips").setAttribute("aria-label", chord ? "Chords in this song" : "Section names");
+  $("eb-chips").replaceChildren(...picks.map((name) => {
+    const b = el("button", "", name);
+    b.type = "button";
+    b.onclick = () => { field.value = name; $("eb-edit").requestSubmit(); };
+    return b;
+  }));
+  $("eb-chips").scrollLeft = 0;
+  field.focus();
+}
+
+function setPart(name) {
+  const {part} = editing.sel;
+  if (name) editing.names.set(part, name); else editing.names.delete(part);
   editing.sel = null;
   redrawEditing();
 }
 
+// names: what the slot now holds. The chord you had picked has been looked at, so it loses its mark; the others keep theirs.
+function setSlot(names) {
+  const {r, w, i} = editing.sel;
+  const row = editing.rows[r], holder = w === null ? row : row.words[w];
+  // shown while editing only; the server sets the saved times, in the same way
+  const marks = new Set(holder.chords.filter((c, k) => c.unsure && k !== i).map((c) => `${c.time} ${c.name}`));
+  holder.chords = retime(holder.chords, names, holder.start ?? row.start, (w === null ? null : row.words[w + 1]?.start) ?? row.end)
+    .map((c) => (marks.has(`${c.time} ${c.name}`) ? {...c, unsure: true} : c));
+  editing.sel = null;
+  hearing = 0;
+  redrawEditing();
+}
+// To the next unsure chord after the last one, and plays the song around it. Done says it is right as it is.
+let lastUnsure = -1, hearing = 0; // hearing: where that playing stops by itself
+$("eb-next").onclick = () => {
+  const all = unsureChords(), next = all.find((c) => c.time > lastUnsure) ?? all[0];
+  lastUnsure = next.time;
+  leaveLoop(next.r);
+  selectSlot(next.r, next.w, next.i);
+  document.querySelector("#sheet .chord.sel")?.scrollIntoView({block: "center"});
+  audio.currentTime = Math.max(0, next.time - 3);
+  hearing = next.time + 3;
+  play();
+};
+
 $("eb-edit").addEventListener("submit", (e) => {
   e.preventDefault();
+  if ("part" in editing.sel) return setPart($("eb-name").value.trim());
   const typed = $("eb-name").value.trim().replace(/^([a-g])/, (m) => m.toUpperCase());
   const {r, w, i} = editing.sel;
   const names = slotChords(editing.rows, r, w).map((c) => c.name);
@@ -746,6 +817,7 @@ $("eb-edit").addEventListener("submit", (e) => {
   setSlot(names);
 });
 $("eb-remove").onclick = () => {
+  if ("part" in editing.sel) return setPart("");
   const {r, w, i} = editing.sel;
   const names = slotChords(editing.rows, r, w).map((c) => c.name);
   names.splice(i, 1);
@@ -755,21 +827,24 @@ $("edit-chords").onclick = () => (editing ? null : startEditing());
 // The edit bar's own play button: with a chord or word picked, it plays from the start of that line, so you hear what you are fixing.
 $("eb-play").onclick = () => {
   if (!audio.paused) return audio.pause();
-  if (editing?.sel) audio.currentTime = rowStart(editing.sel.r);
+  hearing = 0;
+  if (editing?.sel) audio.currentTime = rowStart(editing.sel.r ?? editing.sel.part);
   play();
 };
-// Cancel, Escape, leaving the page and reloading all ask first when there are chord changes to lose.
-const unsaved = () => (editing && !sending ? changedSlots().size : 0); // on their way to the server: nothing to lose by leaving the song
-const mayDiscard = (ask) => { const n = unsaved(); return !n || confirm(`${ask} ${n} chord ${n === 1 ? "change" : "changes"}?`); };
+// Cancel, Escape, leaving the page and reloading all ask first when there are changes to lose.
+const unsaved = () => (editing && !sending ? changedSlots().size + changedParts().length : 0); // on their way to the server: nothing to lose by leaving the song
+const mayDiscard = (ask) => { const n = unsaved(); return !n || confirm(`${ask} ${n} ${changedParts().length ? "" : "chord "}${n === 1 ? "change" : "changes"}?`); };
 const cancelEditing = () => { if (!sending && mayDiscard("Discard")) stopEditing(); };
 window.addEventListener("beforeunload", (e) => { if (sending || unsaved()) e.preventDefault(); });
 $("eb-cancel").onclick = cancelEditing;
 $("eb-save").onclick = async () => {
-  const ops = [...changedSlots().values()].map(({r, w, names}) => ({row: r, word: w, names}));
-  if (!ops.length) return stopEditing();
+  const ops = [...changedSlots().values()].map(({r, w, names, unsure}) => ({row: r, word: w, names, ...(unsure.length && {unsure})}));
   if (sending) return;
-  setError("");
   const id = current.sheet.video_id, title = $("title").textContent, edit = editing;
+  const keepNames = changedParts().length > 0; // by time: a saved chord edit can take a row away
+  const saveNames = () => { if (keepNames) settings.set(id, {parts: [...edit.names].sort(([a], [b]) => a - b).map(([r, name]) => ({name, time: edit.rows[r].start}))}); };
+  if (!ops.length) { saveNames(); stopEditing(); if (keepNames) sayDone(); return; }
+  setError("");
   const busy = (on) => {
     sending = on ? edit : null;
     $("eb-save").disabled = $("eb-cancel").disabled = on;
@@ -788,14 +863,18 @@ $("eb-save").onclick = async () => {
     return setError(editing === edit ? why : `The chord changes to “${title}” were not saved. ${why}`);
   }
   sheets.set(id, saved);
+  saveNames();
   if (current.sheet?.video_id !== id) return; // you opened another song meanwhile
   if (loop && saved.rows.length !== current.sheet.rows.length) loop = null; // a row went away: its lines are numbered anew
   current.sheet = saved;
   if (editing !== edit) return redrawSheet(); // you left the song page and the edit with it
   stopEditing();
+  sayDone();
+};
+function sayDone() {
   $("more-msg").textContent = "Saved";
   setTimeout(() => { $("more-msg").textContent = ""; }, 2000);
-};
+}
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !editing || e.defaultPrevented) return;
   if (editing.sel) { editing.sel = null; redrawEditing(); } else cancelEditing();
@@ -814,7 +893,7 @@ function show(v) {
   for (const name of VIEWS) $(`view-${name}`).hidden = name !== v;
   $("player").hidden = v !== "song" || !current.sheet;
   document.body.classList.toggle("on-song", v === "song");
-  if (v !== "song") { audio.pause(); hideChord(); } // the player lives on the song page
+  if (v !== "song") { pause(); hideChord(); } // the player lives on the song page
   if (v !== "tuner") stopTuner(); // the microphone is only on while the tuner page is open
   if (v === "song") settle(); // a sheet drawn while hidden has no layout yet
   if (back && activeRow > 0) rowEls[activeRow]?.scrollIntoView({block: "center", behavior: "instant"});
@@ -872,13 +951,19 @@ async function openSong(id, listId = null) {
 
 /* ---------- chords, capo, transpose ---------- */
 
-// The only place chord text is drawn.
-function drawChord(span) {
-  span.textContent = transpose(span.dataset.name, current.shift, scale); // re-spells at shift 0 too
+// A chord as you see it: moved by the capo and transpose, and made easy when you asked for that. Edit chords shows the real ones.
+const easyOn = () => ctl.easy && !editing;
+function shownName(name) {
+  const moved = transpose(name, current.shift, scale); // re-spells at shift 0 too
+  return easyOn() ? easyName(moved) : moved;
 }
+// The only place chord text is drawn.
+function drawChord(span) { span.textContent = shownName(span.dataset.name); }
 
 const names = () => chordEls.map((c) => c.dataset.name);
-const ctl = {capo: 0, transpose: 0};
+const ctl = {capo: 0, transpose: 0, easy: false};
+function readSettings() { const {capo, transpose, easy} = settings.of(current.sheet.video_id); Object.assign(ctl, {capo, transpose, easy}); }
+const keepSettings = () => { if (current.sheet) settings.set(current.sheet.video_id, {...ctl}); };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function drawInfo() {
@@ -965,11 +1050,9 @@ function refresh() {
   $("capo").textContent = ctl.capo;
   $("transpose").textContent = ctl.transpose > 0 ? `+${ctl.transpose}` : ctl.transpose;
   $("reset").hidden = !ctl.capo && !ctl.transpose;
+  $("easy").setAttribute("aria-checked", String(ctl.easy));
   const id = current.sheet?.video_id;
   if (id) {
-    const all = tunings();
-    if (ctl.capo || ctl.transpose) all[id] = [ctl.capo, ctl.transpose]; else delete all[id];
-    store.set("strum_capo", JSON.stringify(all));
     for (const w of document.querySelectorAll(`a[data-id="${id}"] .who`)) w.textContent = who(current.sheet);
   }
   if (held) drawContext(); // its note names the capo
@@ -1020,15 +1103,22 @@ function setLarge(on) {
 $("large").onclick = () => setLarge(!document.body.classList.contains("large-sheet"));
 if (store.get("strum_big") === "1") { document.body.classList.add("large-sheet"); $("large").setAttribute("aria-pressed", "true"); }
 
-const bump = (key, d, lo, hi) => () => { ctl[key] = clamp(ctl[key] + d, lo, hi); refresh(); };
+const bump = (key, d, lo, hi) => () => { ctl[key] = clamp(ctl[key] + d, lo, hi); keepSettings(); refresh(); };
 $("capo-down").onclick = bump("capo", -1, 0, 7);
 $("capo-up").onclick = bump("capo", 1, 0, 7);
 $("tr-down").onclick = bump("transpose", -1, -6, 6);
 $("tr-up").onclick = bump("transpose", 1, -6, 6);
-$("reset").onclick = () => { ctl.capo = ctl.transpose = 0; refresh(); };
+$("reset").onclick = () => { ctl.capo = ctl.transpose = 0; keepSettings(); refresh(); };
 $("suggest").onclick = () => {
-  ctl.capo = suggestCapo(names().map((n) => transpose(n, ctl.transpose)));
+  ctl.capo = suggestCapo(names().map((n) => transpose(ctl.easy ? basic(n) : n, ctl.transpose)));
+  keepSettings();
   refresh();
+};
+$("easy").onclick = () => {
+  ctl.easy = !ctl.easy;
+  keepSettings();
+  hideChord();
+  redrawSheet();
 };
 
 for (const [tab, panel] of [["tab-chords", "panel-chords"], ["tab-strum", "panel-strum"]]) {
@@ -1064,7 +1154,7 @@ function renderSheet(sheet) {
   $("artist").textContent = shown.artist || "";
   $("song-art").replaceChildren(thumb(sheet.video_id, true));
   if (shown.artist) by.append(el("span", "slim", `${shown.artist} · `)); // the Mac shows it under the title
-  if (sheet.bpm) by.append(`${sheet.bpm} BPM · `);
+  if (sheet.bpm) by.append(`${Math.round(sheet.bpm)} BPM · `);
   const src = link(sheet.url, "YouTube");
   src.title = sheet.url; // the matched video: a wrong match is one click away
   by.append("from ", src);
@@ -1072,13 +1162,14 @@ function renderSheet(sheet) {
   $("save-html").href = `/data/${sheet.video_id}/sheet.html`;
 
   const strum = $("panel-strum");
-  strum.replaceChildren(el("b", "", sheet.strum || ""),
-    el("span", "", `Suggested pattern for ${sheet.bpm} BPM in ${sheet.beats_per_bar || 4}/4. A starting point, not detected from the recording.`));
+  const bar = {3: "3/4", 4: "4/4", 6: "6/8"}[sheet.beats_per_bar];
+  strum.replaceChildren(...(bar ? [el("b", "", sheet.strum), el("span", "", `Suggested pattern for ${Math.round(sheet.bpm)} BPM in ${bar}. A starting point, not detected from the recording.`)]
+    : [el("span", "", "The beat in this song is too loose to tell its bars, so there is no pattern to suggest.")]));
 
+  readSettings();
   drawRows(sheet.rows);
-
-  [ctl.capo, ctl.transpose] = tuningOf(sheet.video_id);
   refresh();
+  setSpeed(1);
   audio.src = `/data/${sheet.video_id}/audio.mp3`;
   showPlaying(false); // a new source fires no pause
   buildTrack();
@@ -1099,6 +1190,7 @@ function drawRows(data) {
       s.tabIndex = 0;
       s.setAttribute("role", "button");
       s.classList.toggle("changed", changed.has(slotKey(r, w)));
+      if (c.unsure) { s.classList.add("unsure"); s.setAttribute("aria-label", `${s.textContent}, unsure`); }
       s.classList.toggle("sel", editing.sel?.r === r && editing.sel?.w === w && editing.sel?.i === i);
       s.onclick = (e) => { e.stopPropagation(); selectSlot(r, w, i); };
       s.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); selectSlot(r, w, i); } };
@@ -1111,15 +1203,14 @@ function drawRows(data) {
     }
     return s;
   };
-  const lyricIdx = data.flatMap((r, i) => (r.type === "instrumental" ? [] : [i]));
-  const first = lyricIdx[0] ?? Infinity, last = lyricIdx.at(-1) ?? -1;
-  let lastLabel = "";
+  parts = editing ? spans(editing.names, data.length) : sections(data, settings.of(current.sheet.video_id).parts);
+  if (easyOn()) data = easyRows(data);
+  const partsChanged = changedParts();
   data.forEach((row, i) => {
+    const part = parts.find((p) => p.from === i);
+    if (part) box.append(partLabel(part, partsChanged.includes(i)));
     const div = el("div", "row");
     if (row.type === "instrumental") {
-      const label = i < first ? "Intro" : i > last ? "Outro" : row.chords.length >= 3 ? "Instrumental" : "";
-      if (label && label !== lastLabel) box.append(el("p", "label", label));
-      lastLabel = label;
       div.classList.add("inst");
       row.chords.forEach((c, k) => div.append(chordFor(c, i, null, k)));
       if (editing) {
@@ -1131,7 +1222,6 @@ function drawRows(data) {
         div.append(add);
       }
     } else {
-      lastLabel = "";
       if (!row.words.some((w) => w.chords.length)) div.classList.add("bare");
       row.words.forEach((w, k) => {
         const next = row.words[k + 1];
@@ -1160,6 +1250,26 @@ function drawRows(data) {
   });
 }
 
+// A section's name goes to its start; the button beside it loops it. While editing, a tap changes the name.
+function partLabel(part, changed) {
+  const box = el("div", "label"), name = el("button", "jump", part.name), repeat = el("button", "repeat");
+  name.type = repeat.type = "button";
+  if (editing) {
+    name.classList.toggle("changed", changed);
+    name.classList.toggle("sel", editing.sel?.part === part.from);
+    name.onclick = () => selectPart(part.from);
+    box.append(name);
+    return box;
+  }
+  name.onclick = () => rowAction(part.from);
+  repeat.append($("loop").firstElementChild.cloneNode(true));
+  repeat.setAttribute("aria-label", `Loop the ${part.name.toLowerCase()}`);
+  repeat.onclick = () => { if (loops(part)) { loop = null; drawLoop(); } else setLoop(part.from, part.to); };
+  box.append(name, repeat);
+  return box;
+}
+const loops = (part) => loop?.from === part.from && loop.to === part.to;
+
 /* ---------- player, song map, loop ---------- */
 
 const rows = () => current.sheet?.rows ?? [];
@@ -1176,6 +1286,7 @@ function buildTrack() {
     const seg = el("i");
     seg.style.flex = Math.max(bounds[k + 1] - b, 0.01);
     seg.dataset.row = k - 1; // the first segment is the lead-in before row 0
+    seg.classList.toggle("cut", parts.some((p) => p.from === k - 1 && b > 0)); // a section starts here
     segEls.push(seg);
     return seg;
   }));
@@ -1187,6 +1298,7 @@ function drawLoop() {
   const inLoop = (i) => loop && i >= loop.from && i <= loop.to;
   rowEls.forEach((r, i) => r.classList.toggle("loop", inLoop(i)));
   segEls.forEach((s) => s.classList.toggle("loop", inLoop(Number(s.dataset.row))));
+  document.querySelectorAll("#sheet .repeat").forEach((b, k) => b.setAttribute("aria-pressed", String(!!loops(parts[k]))));
   const b = $("loop");
   b.setAttribute("aria-pressed", String(!!loop));
   const n = loop ? loop.to - loop.from + 1 : 0;
@@ -1219,12 +1331,68 @@ $("loop").onclick = () => {
   if (loop) { loop = null; drawLoop(); } else setLoop(Math.max(activeRow, 0), Math.max(activeRow, 0));
 };
 
+// How fast the song plays, 1 is as recorded. The browser keeps the pitch. Every song starts at 1: it is for the part you practise now.
+const SPEEDS = [.5, .6, .7, .8, .9, 1];
+const percent = (v) => `${Math.round(v * 100)}%`;
+let speed = 1;
+function setSpeed(v) {
+  speed = v;
+  audio.defaultPlaybackRate = audio.playbackRate = v; // the default too: loading the audio goes back to it
+  $("rate").textContent = v === 1 ? "1×" : percent(v);
+  $("rate").setAttribute("aria-label", `Speed, ${percent(v)}`);
+  $("rate").classList.toggle("on", v !== 1);
+  noteStars();
+}
+$("rate").onclick = () => {
+  if (!$("speed-menu").hidden) return closeMenu();
+  const count = el("button", "opt", "Count in before a loop");
+  count.type = "button";
+  count.id = "count-in";
+  count.setAttribute("role", "switch");
+  count.setAttribute("aria-checked", String(counts));
+  count.prepend($("easy").firstElementChild.cloneNode(true));
+  count.onclick = () => {
+    counts = !counts;
+    store.set("strum_count", counts ? "on" : "off");
+    count.setAttribute("aria-checked", String(counts));
+    if (counts) wakeClicks(); else if (counting) { stopCount(); play(); }
+  };
+  $("speed-menu").replaceChildren(choices("speeds", "Speed", SPEEDS.map((v) => [v, percent(v)]), speed, setSpeed), count);
+  openMenu("speed-menu");
+};
+// A tap picks and is done; the arrow keys go on choosing. (They click the radio button too, but as click number 0.)
+$("speed-menu").addEventListener("click", (e) => { if (e.detail && e.target.closest("label")) closeMenu(); });
+
 const NO_AUDIO = "Could not load this song's audio. Reload the page to try again.";
+// Before a loop, one bar of clicks (count.js). Kept on this device: it is about where you practise, not about the song.
+let counts = store.get("strum_count") === "on", counting = null; // counting: stops the clicks that are running
+function stopCount() {
+  if (!counting) return;
+  counting();
+  counting = null;
+  if (audio.paused) { letSleep(); showPlaying(false); }
+}
+function playCounted() {
+  if (!counts || !loop || outside || editing) return play();
+  stopCount();
+  countFor = audio.currentTime;
+  counting = countIn(clicks(current.sheet, audio.currentTime), speed, () => { counting = null; play(); });
+  audio.pause(); // after counting is set: this pause is part of playing
+  showPlaying(true);
+  stayAwake();
+}
+function pause() { stopCount(); audio.pause(); }
 function play() {
   if (audio.error) freshAudio(); // it failed earlier: another go before giving up
-  audio.play().catch((e) => { if (e.name === "NotSupportedError") setError(NO_AUDIO); });
+  audio.play().catch((e) => {
+    if (e.name === "NotSupportedError") setError(NO_AUDIO);
+    if (audio.paused && !counting) { letSleep(); showPlaying(false); }
+  });
 }
-$("play").onclick = () => (audio.paused ? play() : audio.pause());
+$("play").onclick = () => {
+  if (counts) wakeClicks();
+  if (audio.paused && !counting) playCounted(); else pause();
+};
 let ticking = false;
 const showPlaying = (on) => {
   for (const b of [$("play"), $("eb-play"), $("st-play")]) { b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Pause" : "Play"); }
@@ -1233,8 +1401,8 @@ const showPlaying = (on) => {
 let awake = null; // the promise of the lock, so a pause that comes before the lock is granted still releases it
 const letSleep = () => { awake?.then((lock) => lock?.release()); awake = null; };
 const stayAwake = () => { letSleep(); awake = navigator.wakeLock?.request("screen").catch(() => null); };
-for (const ev of ["pause", "emptied", "error"]) audio.addEventListener(ev, letSleep); // the end of a song fires pause; changing song mid-play fires only emptied
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !audio.paused && !audio.error) stayAwake(); }); // a hidden page loses the lock
+for (const ev of ["pause", "emptied", "error"]) audio.addEventListener(ev, () => { if (ev !== "pause") stopCount(); if (!counting) letSleep(); }); // the end of a song fires pause; changing song mid-play fires only emptied
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (!audio.paused || counting) && !audio.error) stayAwake(); }); // a hidden page loses the lock
 audio.addEventListener("play", () => {
   showPlaying(true);
   stayAwake();
@@ -1243,11 +1411,11 @@ audio.addEventListener("play", () => {
 });
 // 2. a loop that runs to the end of the song starts over instead of stopping
 audio.addEventListener("ended", () => {
-  if (loop) { audio.currentTime = rowStart(loop.from); play(); return; }
+  if (loop) { audio.currentTime = rowStart(loop.from); playCounted(); return; }
   if (editing) return; // a playlist does not move on in the middle of an edit
   const next = neighbor(1); // a playlist moves on to its next song
   if (!next) return;
-  autoplay = stars.watching() || tuningOf(next)[0] === ctl.capo; // nobody is playing along while watching
+  autoplay = stars.watching() || settings.of(next).capo === ctl.capo; // nobody is playing along while watching
   held = autoplay ? null : next;
   const to = `#/song/${next}/in/${inList}`;
   if (!stars.isOpen()) { location.hash = to; return; }
@@ -1275,8 +1443,10 @@ audio.addEventListener("error", () => {
   freshAudio();
   if (playing) audio.play().catch(() => {});
 });
-audio.addEventListener("pause", () => showPlaying(false));
+audio.addEventListener("pause", () => { if (!counting) showPlaying(false); });
 audio.addEventListener("loadedmetadata", buildTrack);
+let countFor = 0; // where the song is when the clicks end
+audio.addEventListener("seeking", () => { if (counting && Math.abs(audio.currentTime - countFor) > .05) { stopCount(); playCounted(); } }); // you jumped: count for the new place
 audio.addEventListener("seeked", () => {
   highlight(audio.currentTime);
   // paused, nothing else follows the playhead: bring its line into view (the timeline, a loop, the arrows)
@@ -1287,8 +1457,9 @@ function step() {
   if (loop) {
     const t = audio.currentTime, end = rowEnd(loop.to) - 0.04;
     if (outside) outside = t < rowStart(loop.from) || t >= end;
-    else if (t >= end) audio.currentTime = rowStart(loop.from);
+    else if (t >= end) { audio.currentTime = rowStart(loop.from); if (counts && !audio.paused) playCounted(); }
   }
+  if (hearing && audio.currentTime >= hearing) { hearing = 0; if (editing) audio.pause(); }
   highlight(audio.currentTime);
 }
 function tick() {
@@ -1336,11 +1507,12 @@ const stars = starView({
   seek: (t) => { leaveLoop(rowAt(t)); audio.currentTime = t; highlight(t); },
 });
 function songToStars() {
-  stars.song(current.sheet, $("title").textContent, (c) => transpose(c.name, current.shift, scale));
+  const {sheet} = current;
+  stars.song(easyOn() ? {...sheet, rows: easyRows(sheet.rows)} : sheet, $("title").textContent, (c) => shownName(c.name));
   noteStars();
 }
 function noteStars() {
-  if (stars.isOpen()) stars.note(ctl.capo, loop && {end: rowEnd(loop.to)}, held === current.sheet?.video_id ? capoFirst() : "");
+  if (stars.isOpen()) stars.note(ctl.capo, loop && {end: rowEnd(loop.to)}, held === current.sheet?.video_id ? capoFirst() : "", speed === 1 ? "" : percent(speed));
 }
 // The star view is an entry of its own in the browser's history, so the phone's Back closes it. The entry says whether it is
 // open: opening adds one, every way of closing goes back, and syncStars() makes the page match.
@@ -1580,6 +1752,7 @@ $("login").addEventListener("submit", async (e) => {
   if (!r.ok) return setError((await r.json().catch(() => ({}))).error || "Could not log in.");
   $("passcode").value = "";
   await Promise.all([loadLibrary(), reloadPlaylists()]);
+  settings.sync();
   route();
   queueSince = Date.now();
   loadQueue();
@@ -1592,6 +1765,7 @@ window.addEventListener("hashchange", () => {
   // a No puts the address back and stays in the edit
   if (!mayDiscard("Leave and discard")) return history.replaceState(null, "", lastHash);
   lastHash = location.hash;
+  settings.flush();
   if (editing) stopEditing(); // before the next page or song is drawn
   route();
 });
@@ -1602,8 +1776,11 @@ window.addEventListener("hashchange", () => {
   loadLibrary().then(async () => {
     if (/^#\/playlist\/|\/in\//.test(location.hash)) await lists;
     keepError = true; // a song picked up from before the reload may already have reported a problem
+    if (!locked) settings.sync();
     route();
     queueSince = Date.now();
     loadQueue();
   });
 }
+// Leaving sends what is waiting. Coming back, also to an app that was never closed, brings what changed on another device.
+document.addEventListener("visibilitychange", () => { if (document.hidden) settings.flush(); else if (!locked) settings.sync(); });

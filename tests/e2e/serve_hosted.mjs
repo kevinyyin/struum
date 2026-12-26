@@ -27,7 +27,7 @@ await blob.put("library.json", JSON.stringify(songs.sort((a, b) => b.made - a.ma
 const TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".json": "application/json", ".png": "image/png",
   ".woff2": "font/woff2", ".webmanifest": "application/manifest+json"};
 const API = {};
-for (const n of ["chords", "config", "data", "library", "login", "playlists", "queue"]) API[n] = await import(`../../api/${n}.js`);
+for (const n of ["chords", "config", "data", "library", "login", "playlists", "queue", "settings"]) API[n] = await import(`../../api/${n}.js`);
 
 async function answer(request, url) {
   const p = url.pathname;

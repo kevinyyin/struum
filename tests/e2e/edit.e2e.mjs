@@ -58,12 +58,12 @@ e2e("Chord editing", {}, (scenario) => {
     await openSong(page);
     await startEditing(page);
     await tapWord(page, 2, 1);
-    assert.deepEqual(await page.locator("#eb-chips button").allTextContents(), ["C", "G", "Am", "F"]);
+    assert.deepEqual(await page.locator("#eb-chips button:not(.part)").allTextContents(), ["C", "G", "Am", "F"]);
     await typeChord(page, "Hello");
     assert.equal(await page.locator("#eb-name").getAttribute("aria-invalid"), "true");
     await visible(page, "#eb-edit");
     assert.deepEqual(await chordsOf(page, 2), ["Am", "F"]);
-    await page.locator("#eb-chips button", {hasText: "G"}).click();
+    await page.locator("#eb-chips button:not(.part)", {hasText: "G"}).click();
     assert.deepEqual(await chordsOf(page, 2), ["Am", "G", "F"]);
     await save(page);
     assert.deepEqual(names((await server.sheet(LANTERNS)).rows[2].words[1]), ["G"]);

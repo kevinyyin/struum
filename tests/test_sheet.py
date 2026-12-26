@@ -33,18 +33,13 @@ def test_clean_chords_no_beats_keeps_raw_times():
     segs = [{"start_time": 0.2, "end_time": 5.0, "chord": "E:min"}]
     assert sheet.clean_chords(segs, []) == [{"time": 0.2, "name": "Em"}]
 
-def test_tempo():
-    beats = [i * 0.5 for i in range(16)]
-    assert sheet.tempo(beats, beats[::4]) == (120.0, 4)
-    assert sheet.tempo(beats, beats[::3]) == (120.0, 3)
-    assert sheet.tempo([], []) == (0.0, 4)
-
 def test_suggest_strum():
     assert sheet.suggest_strum(70, 4) == "D  D U  U D U"
     assert sheet.suggest_strum(120, 4) == "D  D U  U D U (eighths)"
     assert sheet.suggest_strum(160, 4) == "D  D  D U"
     assert sheet.suggest_strum(100, 3) == "D  D U  D U"
-    assert sheet.suggest_strum(100, 7) == "D on every beat"
+    assert sheet.suggest_strum(63, 6) == "D D U  D D U"
+    assert sheet.suggest_strum(100, 0) == ""  # the bars are not known: no pattern
 
 def test_guitar_name_outside_tables_does_not_raise():
     assert sheet.guitar_name("C:maj/#4") == "C"
@@ -143,10 +138,6 @@ def test_build_rows_each_chord_only_change_appears_once_in_its_gap():
                                                else [c for w in r["words"] for c in w["chords"]])]
     assert shown == ["C", "G", "F", "D"]  # each change still appears exactly once
 
-def test_tempo_half_bar_downbeats_report_four():
-    beats = [i * 0.5 for i in range(16)]
-    assert sheet.tempo(beats, beats[::2]) == (120.0, 4)   # beat-this marks half-bars on slow 4/4
-
 def test_clean_chords_keeps_chord_over_missed_beat():
     beats = [0.0, 0.5, 1.0, 2.0, 2.5, 3.0, 3.5]           # the beat at 1.5 was missed
     segs = [{"start_time": 0.0, "end_time": 1.0, "chord": "C:maj"},
@@ -176,3 +167,16 @@ def test_drop_echoes_on_saved_rows():
     lyric = {"type": "lyrics", "start": 5.0, "end": 7.0, "words": [{"text": "a", "start": 5.0, "chords": [{"name": "G", "time": 5.0}]}]}
     assert sheet.drop_echoes([gap, lyric]) == [lyric]
     assert sheet.drop_echoes([gap]) == [gap]  # outro: nothing after it
+
+
+def test_header_says_only_what_is_known():
+    doc = {"title": "T", "artist": "A", "url": "u", "rows": []}
+    assert sheet._header(doc | {"bpm": 120.0, "beats_per_bar": 4, "strum": "D"})[3] == "120 BPM, 4 beats per bar, strum: D"
+    assert sheet._header(doc | {"bpm": 63.3, "beats_per_bar": 6, "strum": "D D U"})[3] == "63.3 BPM, 6/8, strum: D D U"
+    assert sheet._header(doc | {"bpm": 0.0, "beats_per_bar": 0, "strum": ""})[3] == ""
+
+
+def test_a_chord_shown_again_on_the_next_line_keeps_its_mark():
+    line = {"start": 5.0, "end": 8.0, "words": [{"text": "hi", "start": 5.0}]}
+    rows = sheet.build_rows([line], [{"time": 0.0, "name": "C", "unsure": True}, {"time": 2.0, "name": "G"}, {"time": 3.0, "name": "D", "unsure": True}], 10)
+    assert rows[1]["words"][0]["chords"] == [{"time": 5.0, "name": "D", "unsure": True}]

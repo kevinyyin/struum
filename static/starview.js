@@ -145,11 +145,12 @@ export function starView({audio, store, shape, seek, toggle, close}) {
     },
     chord(now, after) { chord = now; next = after; drawChord(); },
     // capo: a number. loop: {end} in seconds, or null. message: what to do before the song can go on, in place of the lyric line.
-    note(capo, looped, text) {
+    // speed: as text, or "" for full speed.
+    note(capo, looped, text, speed) {
       loop = looped;
       if (text !== message) shownText = null;
       message = text;
-      $("st-note").textContent = [capo && `Capo ${capo}`, loop && "Loop"].filter(Boolean).join(" · ");
+      $("st-note").textContent = [capo && `Capo ${capo}`, loop && "Loop", speed].filter(Boolean).join(" · ");
       redraw();
     },
     draw,

@@ -278,7 +278,7 @@ A bar with four tabs (66px) sits at the bottom: Songs, Playlists, Tuner, Add. It
 
 An open song has three parts. The chord panel sticks to the top. The sheet scrolls under it. The dock is fixed at the bottom. The panel holds back, title, the star button and More, then the chord now, its diagram, and the next chord with its diagram. The dock holds the timeline, then the capo stepper, play, sheet size and loop.
 
-Between the panel and the sheet, and scrolling away with it: artist, tempo and source link, transpose, Easiest capo, and tabs for the chord diagrams and the strumming.
+Between the panel and the sheet, and scrolling away with it: artist, tempo and source link, transpose, Easiest capo, tabs for the chord diagrams and the strumming, and the Easy chords switch (a 24px check box and its name, in the row of the tabs). The switch is hidden while you edit chords.
 
 ### Wide
 From 761px, or from 600px when the window is at most 500px high (a phone held sideways), the tabs become a 76px bar at the top with the Strum name on the left and a white "Add a song" button on the right.
@@ -344,7 +344,7 @@ The chord now is on the left with its diagram, and the next chord is at the righ
 Drawn by chords.js as black lines and coloured with the current text colour. Above the sheet they are in rest, and the sounding one is white. A slash chord with no diagram of its own shows the plain chord, with a note under it such as "Am7 shape".
 
 ### Sheet
-Chords sit over the word where they change. They have no box at rest. The sounding chord is a white pill with night text. Tapping a chord opens its diagram. A chord that would hang over the edge of the page moves left. Tapping the rest of the line jumps there. A looped line has a raised band across the sheet. Chinese characters join without a word gap.
+Chords sit over the word where they change. They have no box at rest. The sounding chord is a white pill with night text. Tapping a chord opens its diagram. A chord that would hang over the edge of the page moves left. Tapping the rest of the line jumps there. A looped line has a raised band across the sheet. Each part of the song starts with its name (15px, 600) and a loop icon in rest, which turns into a white pill while that part loops. Both are drawn 28px tall with a 44px touch area. Chinese characters join without a word gap.
 
 ### Star View (signature)
 Opened with the star button or V, over the whole window. Closed with the close button, Escape, V or Back: it is an entry of its own in the browser's history. `static/stars.js` cuts the song into scenes and draws them on a canvas; `static/starview.js` is the page around it.
@@ -357,15 +357,16 @@ Opened with the star button or V, over the whole window. Closed with the close b
 - **Reduced motion:** no streaks, rings, swelling or drifting.
 
 ### Dock
-- **Timeline:** one segment per line, 3px tall, 7px on hover, 14px for looped lines. Played is white. Drag across it to loop lines.
+- **Timeline:** one segment per line, 3px tall, 7px on hover, 14px for looped lines. Played is white. Drag across it to loop lines. A 2px gap marks where a part of the song starts. It is only drawn (`clip-path`), so a tap still lands at its time.
 - **Capo stepper:** minus, the number (600, 18px) and plus, with no box.
 - **Play:** a 52px white circle in the middle. It shrinks to 94% while pressed.
+- **Speed:** plain text, `1×` in soft or `70%` in white, so it is not one more white circle. Its menu has six speeds. On wide screens it opens above the player.
 - **Size and loop:** icon buttons.
 
 Keyboard: Space plays, left and right move a line, L loops, Shift with an arrow makes the loop longer, minus and plus move the capo, S changes the size, V opens the star view. The wide player shows this line, except on touch screens and in short windows.
 
 ### Edit Bar
-Takes the dock's place while you edit chords: a 52px play button, a raised field, and the song's chords as control-coloured buttons. On the sheet, chords become 40px control-coloured buttons. A changed chord is soft with night text, the one you are changing is white, and the sounding one has a white ring. The add button has a dashed outline, the only dashed line in the app.
+Takes the dock's place while you edit chords: a 52px play button, a raised field, and the song's chords as control-coloured buttons. On the sheet, chords become 40px control-coloured buttons. A changed chord is soft with night text, the one you are changing is white, and the sounding one has a white ring. The add button has a dashed outline, the only dashed line in the app. Section names are 40px buttons in the same colours. A picked name uses the same field, with the usual names as quick picks. For a word or chord, the first quick pick is "Start a section here", outlined because it is not a chord. A chord Strum was unsure of has a soft "?" after its name, only while editing, and the bar then has a "Next ?" button.
 
 ### Fields
 A 50px raised pill with soft placeholder text. The white submit button sits inside it. Focus is a 3px white outline around the whole pill.

@@ -275,6 +275,40 @@ def test_playlists_round_trip_through_the_local_file(monkeypatch, tmp_path):
     assert client.get("/api/playlists").json()["playlists"][0]["name"] == "Warm-up"
 
 
+def test_settings_round_trip_and_the_newest_change_wins(monkeypatch, tmp_path):
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
+    monkeypatch.setenv("STRUM_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    put = lambda songs: client.put("/api/settings", json={"songs": songs})  # noqa: E731
+    one = {"capo": 2, "transpose": 0, "easy": True, "parts": [{"name": "Chorus", "time": 12.5}], "at": 2000}
+    assert client.get("/api/settings").json() == {"songs": {}}
+    assert put({"CGj85pVzRJs": one}).json() == {"songs": {"CGj85pVzRJs": one}}
+    assert put({"CGj85pVzRJs": one | {"capo": 5, "at": 1000}}).json()["songs"]["CGj85pVzRJs"]["capo"] == 2  # older: ignored
+    other = {"capo": 0, "transpose": -1, "easy": False, "parts": None, "at": 1500}
+    put({"3-DteAHyRnI": other})
+    assert client.get("/api/settings").json() == {"songs": {"CGj85pVzRJs": one, "3-DteAHyRnI": other}}
+
+
+def test_settings_saved_at_the_same_moment_all_succeed(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
+    monkeypatch.setenv("STRUM_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    save = lambda i: client.put("/api/settings", json={"songs": {"CGj85pVzRJs": {"capo": i, "transpose": 0, "at": i + 1}}}).status_code  # noqa: E731
+    with ThreadPoolExecutor(6) as pool:
+        assert list(pool.map(save, range(6))) == [200] * 6
+    assert [f.name for f in tmp_path.iterdir()] == ["settings.json"]  # no temp files left
+
+
+def test_settings_that_cannot_be_read_are_an_error(monkeypatch, tmp_path):
+    fake = (app_module.ROOT / "tests" / "helpers" / "fake_blob.mjs").as_uri()
+    monkeypatch.setenv("NODE_OPTIONS", f"--import={fake}")
+    monkeypatch.setenv("FAKE_STORE", str(tmp_path))
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "fake")
+    assert client.get("/api/settings").json() == {"songs": {}}
+    monkeypatch.setenv("FAKE_DOWN", "1")
+    assert client.get("/api/settings").status_code == 502
+    assert client.put("/api/settings", json={"songs": {}}).status_code == 502
+
+
 def test_chord_edits_rewrite_the_sheet_files(monkeypatch, tmp_path):
     import json
     monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
