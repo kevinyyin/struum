@@ -377,7 +377,7 @@ Tabs are 44px of text. The selected one is white and the others are in rest. In 
 ### Menus
 On phones a sheet 10px from the sides and bottom. On wide screens it opens under the button, 270px wide. Options are 48px tall, 44px on wide screens. On a phone on its side the Look sheet opens beside its button, as there is no room below it.
 
-The **Look** sheet (the sliders button on Songs) holds "Show songs as: Covers, List" and the five theme previews in one row, 400px wide on wide screens. The preview in use has a white ring. A choice applies at once and the sheet stays open. A song's More menu has "Theme", which opens the same previews. Both are native radio buttons.
+The **Look** sheet (the sliders button on Songs) holds "Show songs as: Covers, List" and the five theme previews in one row, 400px wide on wide screens. The preview in use has a white ring. A choice applies at once and the sheet stays open. A song's More menu has "Theme", which opens the same previews. Both are native radio buttons. On the website a third part follows: the switch "Keep songs on this device" (the same check box as Easy chords) with one soft line under its words that says how big it is, how far it is, or that all songs are here.
 
 ### Error Message
 A dark red pill fixed near the bottom, above the tab bar or the dock, up to 560px wide, with a close button.

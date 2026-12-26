@@ -16,6 +16,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
+@media (display-mode: standalone) { html { height: 100vh; } } /* opened from an iPhone's home screen, 100% leaves a strip empty at the bottom */
 html { background: var(--base); }
 body { font: 400 16px/1.4 var(--font); color: var(--ink); overflow: hidden; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--sky) 0 0 / var(--sky-size) no-repeat; }
@@ -345,6 +346,7 @@ audio { display: none; }
 .look .layout label:has(:checked) { background: var(--ink); color: var(--night); font-weight: 600; } .look .layout label:has(:focus-visible) { outline-offset: 2px; }
 .look .speeds { grid-template-columns: repeat(6, 1fr); gap: 0; } .look .speeds label { line-height: 44px; border-radius: 22px; }
 .look .speeds label:has(:checked) { background: var(--ink); color: var(--night); font-weight: 600; } .look .speeds label:has(:focus-visible) { outline-offset: 2px; }
+.keepbox { margin-top: -6px; } .keepbox .opt { padding: 0; } .keepbox .opt:hover { background: none; } .keepbox p { padding-left: 36px; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; } /* under the words, not the box */
 .look .themes { grid-template-columns: repeat(5, 1fr); column-gap: 8px; font-size: 12px; } /* all five in one row */
 .look .themes i { display: block; aspect-ratio: 1; margin-bottom: 7px; border-radius: 12px; background: var(--art) center / 100% 100%; box-shadow: var(--edge); }
 .look .themes label:has(:checked) i { box-shadow: 0 0 0 2px var(--menu), 0 0 0 4px var(--ink); }

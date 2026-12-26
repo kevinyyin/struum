@@ -110,21 +110,21 @@ async function startHosted() {
   return {
     url, stop, read, put,
     down: (what) => tell({down: what}),
-    reset: async () => { await tell({down: {reads: false, writes: false}}); for (const [path, value] of Object.entries(asMade)) await put(path, value); },
+    reset: async () => { await tell({down: {reads: false, writes: false, network: ""}}); for (const [path, value] of Object.entries(asMade)) await put(path, value); },
     finish: async () => {},
   };
 }
 
 /* ---------- the tests ---------- */
 
-const PICTURE = {contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="teal"/></svg>'};
+const PICTURE = {contentType: "image/svg+xml", headers: {"access-control-allow-origin": "*"}, body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="teal"/></svg>'};
 
 // A page in a context of its own. problems: what went wrong on it that the test did not expect.
 async function openPage(browser, server, options, {problems, expected, say, dialogs, jobs}) {
   const context = await browser.newContext({baseURL: server.url, viewport: {width: 1280, height: 800}, ...options});
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
-  page.on("pageerror", (e) => problems.push(`uncaught: ${e.stack ?? e}`));
+  page.on("pageerror", (e) => problems.push(`uncaught: ${e.stack || e}`));
   page.on("console", (m) => {
     const line = `${m.text()} ${m.location().url}`;
     if (m.type() === "error" && !expected.some((x) => x.test(line))) problems.push(`console: ${line}`);
@@ -138,7 +138,7 @@ async function openPage(browser, server, options, {problems, expected, say, dial
     const {id} = await r.json().catch(() => ({}));
     if (id) jobs.push(id);
   });
-  await page.route((url) => url.protocol.startsWith("http") && url.origin !== server.url, (route) => {
+  await context.route((url) => url.protocol.startsWith("http") && url.origin !== server.url, (route) => {
     const {hostname} = new URL(route.request().url());
     if (hostname === "i.ytimg.com" || hostname.endsWith(".scdn.co")) return route.fulfill(PICTURE);
     problems.push(`a request to ${route.request().url()}`);

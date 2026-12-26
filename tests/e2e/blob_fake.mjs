@@ -2,7 +2,7 @@
 import {createHash} from "node:crypto";
 
 export const files = new Map(); // pathname -> {body: Buffer, etag}
-export const down = {reads: false, writes: false}; // an outage, switched on by a test
+export const down = {reads: false, writes: false, network: ""}; // an outage, switched on by a test
 const refuse = () => { throw new Error("store unavailable"); };
 
 export async function get(path) {
@@ -19,6 +19,9 @@ export async function put(path, content, opts = {}) {
   files.set(path, {body, etag});
   return {etag, pathname: path};
 }
-export const list = async () => ({blobs: [...files.keys()].map((pathname) => ({pathname})), hasMore: false});
+export async function list({prefix = ""} = {}) {
+  if (down.reads) refuse();
+  return {blobs: [...files].filter(([pathname]) => pathname.startsWith(prefix)).map(([pathname, {etag}]) => ({pathname, etag})), hasMore: false};
+}
 export const issueSignedToken = async ({pathname}) => ({pathname});
 export const presignUrl = async (token) => ({presignedUrl: `/__blob/${token.pathname}`});

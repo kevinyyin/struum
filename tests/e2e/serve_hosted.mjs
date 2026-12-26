@@ -27,7 +27,7 @@ await blob.put("library.json", JSON.stringify(songs.sort((a, b) => b.made - a.ma
 const TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".json": "application/json", ".png": "image/png",
   ".woff2": "font/woff2", ".webmanifest": "application/manifest+json"};
 const API = {};
-for (const n of ["chords", "config", "data", "library", "login", "playlists", "queue", "settings"]) API[n] = await import(`../../api/${n}.js`);
+for (const n of ["chords", "config", "data", "library", "login", "playlists", "queue", "settings", "versions"]) API[n] = await import(`../../api/${n}.js`);
 
 async function answer(request, url) {
   const p = url.pathname;
@@ -37,6 +37,7 @@ async function answer(request, url) {
     if (b.put) await blob.put(b.put.path, JSON.stringify(b.put.value));
     return new Response("ok");
   }
+  if (p === "/__test/heard") return Response.json(heard.splice(0));
   if (p.startsWith("/__test/")) return new Response(blob.files.get(p.slice(8))?.body ?? "null");
   if (p.startsWith("/__blob/")) { // a signed link: byte ranges, as the real store gives
     const body = blob.files.get(p.slice(8))?.body;
@@ -54,14 +55,18 @@ async function answer(request, url) {
     const run = API[m[1]]?.[request.method];
     return run ? run(new Request(url, request)) : new Response("", {status: API[m[1]] ? 405 : 404});
   }
-  const file = normalize(p === "/" ? "/static/index.html" : p);
+  const file = normalize({"/": "/static/index.html", "/sw.js": "/static/sw.js"}[p] ?? p);
   if (!file.startsWith("/static/")) return new Response("Not found", {status: 404});
   const body = await readFile(join(root, file)).catch(() => null);
   return body ? new Response(body, {headers: {"content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache"}})
     : new Response("Not found", {status: 404});
 }
 
+const heard = []; // every address asked for: GET /__test/heard gives them and starts anew
 createServer(async (req, res) => {
+  const test = req.url.startsWith("/__test");
+  if (!test && blob.down.network) return blob.down.network === "gone" ? req.socket.destroy() : undefined; // "weak": no answer ever comes
+  if (!test) heard.push(req.url);
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const url = new URL(req.url, `http://127.0.0.1:${port}`);

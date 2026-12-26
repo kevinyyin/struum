@@ -1,6 +1,6 @@
 # Learning songs: slow down, sections, easy chords, surer chords, offline
 
-Status: design approved by the owner on 2026-12-26. Pictures approved the same day: section names in the sheet (picture B). Stages 1 to 3 are built and online since 2026-12-26, and the 32 saved songs were changed the same day, all after the owner's yes. Stage 4 is not built.
+Status: design approved by the owner on 2026-12-26. Pictures approved the same day: section names in the sheet (picture B). Stages 1 to 3 are built and online since 2026-12-26, and the 32 saved songs were changed the same day, all after the owner's yes. Stage 4 is online since 2026-12-26.
 
 ## Why
 
@@ -118,6 +118,8 @@ So automatic fixes will be few. **The larger gain is knowing where to look:** Ed
 - Offline you can open, play, loop, slow down and use the star view, the tuner and settings. Settings are sent when you are back online. Making songs, playlist changes and chord edits need a connection and say so.
 - How: a small service worker, `/sw.js`, on the website only. For the page and the sheets it tries the network first, for up to 3 seconds, then uses the saved copy, so an update is never stuck behind an old one. Audio comes from the saved copy when there is one. iPhones ask for audio in pieces, so the worker answers with pieces.
 - Checked: the file store lets the page save audio. WebKit says home-screen apps are exempt from Safari's 7-day clean-up. If the phone does clear the songs, they download again.
+- Added while building: covers are saved too; what changed comes from one listing of the store (`/api/versions`) per opening, not 32 reads; the page's own files are saved all together or not at all, so versions never mix; the worker is there only while the switch is on.
+- Checked on an iPhone 17 simulator (iOS 27) from the home screen, with the server stopped: opens, plays and loops, and playback restarts by itself after the count-in. In Safari on the same simulator, server stopped: 50% plays at exactly half speed and the slow count-in restarts by itself; a 440 Hz test tone at 50% stays at 440 Hz (220 with pitch-keeping off). How it sounds, and a real iPhone, are still to be tried.
 - **Privacy:** saved songs stay on the phone after the passcode changes. Turning the switch off deletes them.
 
 | Way | Trade-off |

@@ -3,6 +3,7 @@
   "framework": null,
   "rewrites": [
     { "source": "/", "destination": "/static/index.html" },
+    { "source": "/sw.js", "destination": "/static/sw.js" },
     { "source": "/data/:id/:file", "destination": "/api/data?id=:id&file=:file" },
     { "source": "/api/songs/:id/chords", "destination": "/api/chords?id=:id" }
   ],

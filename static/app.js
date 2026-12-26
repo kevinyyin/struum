@@ -1,6 +1,7 @@
 import {SHARP, CHORD, transpose, spelling, retime, suggestCapo, basic, easyName, easyRows, findFingering, diagramSvg} from "/static/chords.js";
 import {sections, spans} from "/static/sections.js";
 import {songSettings} from "/static/settings.js";
+import {songKeeper} from "/static/keep.js";
 import {clicks, countIn, wakeClicks} from "/static/count.js";
 import {tidy} from "/static/tidy.js";
 import {listen, STRINGS, IN_TUNE} from "/static/tuner.js";
@@ -58,6 +59,16 @@ export const canMakeSongs = () => canMake;
 config.then((c) => { canMake = c.can_make !== false; document.body.classList.toggle("hosted", !canMake); });
 let locked = false;
 
+// The website without a signal: what still works comes from keep.js. For the rest, says so; true when there is no signal.
+const NO_SIGNAL = "You're offline.";
+const isOffline = () => !canMake && !navigator.onLine; // the Mac's own server needs no internet
+const needsSignal = (what) => { if (isOffline()) setError(`${NO_SIGNAL} ${what} when you're back online.`); return isOffline(); };
+const keep = songKeeper(store, () => ({
+  songs: library,
+  lists: {"/api/library": library, ...(plEtag && {"/api/playlists": {playlists: stored, etag: plEtag}})},
+  covers: (id) => [...new Set([coverOf(id), coverOf(id, true)])],
+}), () => { if ($("keep-note")) $("keep-note").textContent = keep.text(); });
+
 /* ---------- library ---------- */
 
 let library = [];
@@ -104,6 +115,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && qu
 
 export async function requestSong(song) {
   setError("");
+  if (needsSignal("Songs can be added")) return;
   let r;
   try {
     r = await fetch("/api/queue", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(song)});
@@ -252,6 +264,14 @@ function choices(name, legend, options, chosen, pick) {
   }
   return box;
 }
+function onOff(id, text, on, change) {
+  const b = el("button", "opt", text);
+  Object.assign(b, {type: "button", id, onclick: () => { on = !on; b.setAttribute("aria-checked", String(on)); change(on); }});
+  b.setAttribute("role", "switch");
+  b.setAttribute("aria-checked", String(on));
+  b.prepend($("easy").firstElementChild.cloneNode(true));
+  return b;
+}
 const themeChoices = () => choices("themes", "Theme", Object.entries(THEMES).map(([id, t]) => [id, t.name, swatch(id)]), theme, (id) => {
   theme = id;
   store.set("strum_theme", id);
@@ -261,9 +281,21 @@ $("songs-view").onclick = () => {
   if (!$("look-menu").hidden) return closeMenu();
   const layout = $("songs-list").classList.contains("grid") ? "grid" : "list";
   $("look-menu").replaceChildren(choices("layout", "Show songs as", [["grid", "Covers"], ["list", "List"]], layout, setSongsView), themeChoices());
+  if (!canMake && keep.possible) $("look-menu").append(keepSwitch());
   openMenu("look-menu");
 };
 $("pick-theme").onclick = () => { $("theme-menu").replaceChildren(themeChoices()); openMenu("theme-menu"); };
+
+// On the website only: the Mac has the songs already.
+function keepSwitch() {
+  const box = el("div", "keepbox"), b = onOff("keep-songs", "Keep songs on this device", keep.on, (on) => keep.turn(on));
+  const note = el("p", "", keep.text());
+  note.id = "keep-note";
+  note.setAttribute("role", "status");
+  b.setAttribute("aria-describedby", note.id);
+  box.append(b, note);
+  return box;
+}
 
 let libraryFailed = false;
 async function loadLibrary() {
@@ -271,7 +303,7 @@ async function loadLibrary() {
     const r = await fetch("/api/library");
     locked = r.status === 401;
     if (!r.ok && !locked) throw new Error(r.status);
-    if (r.ok) library = await r.json();
+    if (r.ok) { library = await r.json(); keep.put("/api/library", library); }
     libraryFailed = false;
   } catch { libraryFailed = true; } // and keep the last list
   document.body.classList.toggle("locked", locked);
@@ -305,15 +337,18 @@ async function loadPlaylists() {
     const r = await fetch("/api/playlists");
     if (!r.ok) throw new Error(r.status);
     ({playlists: stored, etag: plEtag} = await r.json());
+    keepLists();
     plNote = "";
   } catch { plNote = "Could not load your playlists. Reload to try again."; } // and keep what we have
   if (!unsent) playlists = stored;
   drawPlaylists();
 }
+const keepLists = () => { if (plEtag) keep.put("/api/playlists", {playlists: stored, etag: plEtag}); };
 const reloadPlaylists = () => (saving = saving.then(loadPlaylists));
 
 // change(list) returns the new list. It may run again on a newer list, so it must only depend on what it is given.
 async function savePlaylists(change) {
+  if (needsSignal("Playlists can be changed")) return false;
   unsent++;
   playlists = change(playlists);
   drawPlaylists();
@@ -328,6 +363,7 @@ async function savePlaylists(change) {
       if (r?.ok) {
         plEtag = (await r.json().catch(() => ({}))).etag;
         stored = next;
+        keepLists();
         return true;
       }
       if (r?.status !== 409) break;
@@ -466,6 +502,7 @@ $("pl-rename").addEventListener("submit", async (e) => {
 $("pl-rename-name").addEventListener("keydown", (e) => { if (e.key === "Escape") endRename(); });
 $("pl-delete").onclick = async () => {
   const p = plById(shownPl);
+  if (needsSignal("Playlists can be changed")) return;
   if (p && confirm(`Delete the playlist "${p.name}"? Its songs stay in Songs.`)
       && await savePlaylists((all) => all.filter((q) => q.id !== p.id))) location.hash = "#/playlists";
 };
@@ -823,7 +860,8 @@ $("eb-remove").onclick = () => {
   names.splice(i, 1);
   setSlot(names);
 };
-$("edit-chords").onclick = () => (editing ? null : startEditing());
+$("edit-chords").onclick = () => { if (!editing && !needsSignal("Chords can be changed")) startEditing(); };
+for (const id of ["save-txt", "save-html"]) $(id).addEventListener("click", (e) => { if (needsSignal("The sheet can be saved")) e.preventDefault(); });
 // The edit bar's own play button: with a chord or word picked, it plays from the start of that line, so you hear what you are fixing.
 $("eb-play").onclick = () => {
   if (!audio.paused) return audio.pause();
@@ -863,6 +901,7 @@ $("eb-save").onclick = async () => {
     return setError(editing === edit ? why : `The chord changes to “${title}” were not saved. ${why}`);
   }
   sheets.set(id, saved);
+  keep.put(`/data/${id}/sheet.json`, saved);
   saveNames();
   if (current.sheet?.video_id !== id) return; // you opened another song meanwhile
   if (loop && saved.rows.length !== current.sheet.rows.length) loop = null; // a row went away: its lines are numbered anew
@@ -908,7 +947,7 @@ async function route() {
   if (keepError) keepError = false; else setError("");
   if (locked) return show("login");
   const [, name, id, , listId] = location.hash.split("/");
-  if (name === "add" || name === "spotify") return show("add"); // #/spotify: its address before the two ways to add a song shared a page
+  if (name === "add" || name === "spotify") { needsSignal("Songs can be added"); return show("add"); } // #/spotify: its address before the two ways to add a song shared a page
   if (name === "tuner") return show("tuner");
   if (name === "playlists") return show("playlists");
   if (name === "playlist" && plById(id)) { shownPl = id; endRename(); show("playlist"); return drawPlaylistPage(); }
@@ -931,12 +970,13 @@ async function openSong(id, listId = null) {
         if (!r.ok) throw new Error(r.status);
         sheet = await r.json();
         sheets.set(id, sheet);
+        keep.put(`/data/${id}/sheet.json`, sheet);
         if (location.hash !== here) return;
       } catch {
         if (location.hash !== here) return;
         keepError = true;
         location.hash = "#/";
-        return setError("Could not open that song. It may have been deleted.");
+        return setError(isOffline() ? `${NO_SIGNAL} That song isn't saved on this device yet.` : "Could not open that song. It may have been deleted.");
       }
     }
     if (current.sheet?.video_id !== id) renderSheet(sheet); // Back, pressed while it loads, asks for the same song twice
@@ -1170,7 +1210,7 @@ function renderSheet(sheet) {
   drawRows(sheet.rows);
   refresh();
   setSpeed(1);
-  audio.src = `/data/${sheet.video_id}/audio.mp3`;
+  audio.src = `/data/${sheet.video_id}/audio.mp3${keep.has(sheet.video_id) ? "?saved" : ""}`;
   showPlaying(false); // a new source fires no pause
   buildTrack();
   drawLoop();
@@ -1345,25 +1385,18 @@ function setSpeed(v) {
 }
 $("rate").onclick = () => {
   if (!$("speed-menu").hidden) return closeMenu();
-  const count = el("button", "opt", "Count in before a loop");
-  count.type = "button";
-  count.id = "count-in";
-  count.setAttribute("role", "switch");
-  count.setAttribute("aria-checked", String(counts));
-  count.prepend($("easy").firstElementChild.cloneNode(true));
-  count.onclick = () => {
-    counts = !counts;
-    store.set("strum_count", counts ? "on" : "off");
-    count.setAttribute("aria-checked", String(counts));
-    if (counts) wakeClicks(); else if (counting) { stopCount(); play(); }
-  };
+  const count = onOff("count-in", "Count in before a loop", counts, (on) => {
+    counts = on;
+    store.set("strum_count", on ? "on" : "off");
+    if (on) wakeClicks(); else if (counting) { stopCount(); play(); }
+  });
   $("speed-menu").replaceChildren(choices("speeds", "Speed", SPEEDS.map((v) => [v, percent(v)]), speed, setSpeed), count);
   openMenu("speed-menu");
 };
 // A tap picks and is done; the arrow keys go on choosing. (They click the radio button too, but as click number 0.)
 $("speed-menu").addEventListener("click", (e) => { if (e.detail && e.target.closest("label")) closeMenu(); });
 
-const NO_AUDIO = "Could not load this song's audio. Reload the page to try again.";
+const noAudio = () => setError(isOffline() ? `${NO_SIGNAL} This song's audio isn't saved on this device yet.` : "Could not load this song's audio. Reload the page to try again.");
 // Before a loop, one bar of clicks (count.js). Kept on this device: it is about where you practise, not about the song.
 let counts = store.get("strum_count") === "on", counting = null; // counting: stops the clicks that are running
 function stopCount() {
@@ -1385,7 +1418,7 @@ function pause() { stopCount(); audio.pause(); }
 function play() {
   if (audio.error) freshAudio(); // it failed earlier: another go before giving up
   audio.play().catch((e) => {
-    if (e.name === "NotSupportedError") setError(NO_AUDIO);
+    if (e.name === "NotSupportedError") noAudio();
     if (audio.paused && !counting) { letSleep(); showPlaying(false); }
   });
 }
@@ -1428,7 +1461,8 @@ let audioRetry = {id: null, at: 0};
 function freshAudio() {
   const t = audio.currentTime;
   audioRetry = {id: current.sheet.video_id, at: Date.now()};
-  audio.src = `/data/${audioRetry.id}/audio.mp3?fresh=${audioRetry.at}`;
+  // the signal went while it played from the website: go on from the saved one, if there is one
+  audio.src = `/data/${audioRetry.id}/audio.mp3?${isOffline() && keep.has(audioRetry.id) ? "saved" : "fresh"}=${audioRetry.at}`;
   audio.currentTime = t;
 }
 audio.addEventListener("error", () => {
@@ -1437,7 +1471,7 @@ audio.addEventListener("error", () => {
   if (audioRetry.id === current.sheet.video_id && Date.now() - audioRetry.at < 30000) {
     audio.pause(); // a failed load leaves it "playing", and the next press would only pause it
     showPlaying(false);
-    if (view === "song") setError(NO_AUDIO);
+    if (view === "song") noAudio();
     return;
   }
   freshAudio();
@@ -1753,6 +1787,7 @@ $("login").addEventListener("submit", async (e) => {
   $("passcode").value = "";
   await Promise.all([loadLibrary(), reloadPlaylists()]);
   settings.sync();
+  keep.refresh();
   route();
   queueSince = Date.now();
   loadQueue();
@@ -1774,13 +1809,18 @@ window.addEventListener("hashchange", () => {
   if (left) work(left, async () => left.id);
   const lists = reloadPlaylists(); // these can take a second: only an address inside a playlist waits for them
   loadLibrary().then(async () => {
+    if (!canMake) await keep.start(); // before a song opens: it may be here
     if (/^#\/playlist\/|\/in\//.test(location.hash)) await lists;
     keepError = true; // a song picked up from before the reload may already have reported a problem
     if (!locked) settings.sync();
     route();
     queueSince = Date.now();
     loadQueue();
+    await lists; // they are kept too
+    if (!locked) keep.refresh();
   });
 }
 // Leaving sends what is waiting. Coming back, also to an app that was never closed, brings what changed on another device.
-document.addEventListener("visibilitychange", () => { if (document.hidden) settings.flush(); else if (!locked) settings.sync(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) settings.flush(); else if (!locked) { settings.sync(); keep.refresh(); } });
+// Back online: send the settings changed meanwhile, and go on saving songs.
+window.addEventListener("online", () => { if (!canMake && !locked) { settings.sync(); reloadPlaylists(); keep.refresh(); } });

@@ -31,7 +31,7 @@ Chords are detected from the recording, not scraped from chord sites. The sheet 
 - Lyrics may be English or Chinese (one character per word, chord boxes above characters).
 - One job at a time; a second request while one runs gets a "busy" message. A running job can be cancelled from its progress page.
 - A finished song has two exits in its More menu, on the Mac only: "Make again" (re-runs the models on the same video and replaces the sheet, chord edits included) and "Delete song" (moves it to `data/trash/`, recoverable, and out of every playlist). The hosted copy cannot make, re-make or delete songs.
-- Also: a library of songs already made (grid or list), playlists, a tuner, chord editing, looping lines or a whole verse or chorus to practise, slowing a song down, a count-in before a loop, marks on chords the model was unsure of, a big chord panel showing the chord now and the next one, and a star view where each sung word lights a star, for playing along or just watching.
+- Also: a library of songs already made (grid or list), playlists, a tuner, chord editing, looping lines or a whole verse or chorus to practise, slowing a song down, a count-in before a loop, marks on chords the model was unsure of, songs kept on the phone for playing without a signal, a big chord panel showing the chord now and the next one, and a star view where each sung word lights a star, for playing along or just watching.
 - FastAPI on 127.0.0.1:8000, plain ES-module JavaScript, no build step. A passcode-protected copy runs on Vercel (page and saved sheets there, processing stays on the Mac), so the page stays static files.
 - Chord fingerings come from the vendored chords-db dataset (static/guitar.json, MIT).
 
