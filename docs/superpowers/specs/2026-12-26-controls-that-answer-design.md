@@ -1,6 +1,6 @@
 # Controls that answer: states, movement and the speed button
 
-Status: approved by the owner on 2026-12-26 ("Build it"), after two working mockups. Built on the branch `smooth-controls`. Not online.
+Status: approved by the owner on 2026-12-26 ("Build it"), after two working mockups. Built the same day on the branch `smooth-controls`. Online since 2026-12-26, after the owner's yes.
 
 ## Why
 
