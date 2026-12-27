@@ -127,6 +127,9 @@ async function openPage(browser, server, options, {problems, expected, say, dial
   const context = await browser.newContext({baseURL: server.url, viewport: {width: 1280, height: 800}, ...options});
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
+  page.saving = new Set();
+  page.on("request", (r) => { if (r.method() === "PUT") page.saving.add(r); });
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => page.saving.delete(r));
   page.on("pageerror", (e) => problems.push(`uncaught: ${e.stack || e}`));
   page.on("console", (m) => {
     const line = `${m.text()} ${m.location().url}`;
@@ -187,7 +190,9 @@ export function e2e(name, {hosted = false, args = async () => []}, define) {
         throw e;
       } finally {
         for (const page of pages) {
-          await page.route("**/api/settings", (route) => route.abort()).catch(() => {}); // what a closing page still sends would land in the next test
+          // what a page saves as it closes would land in the next test: it sends nothing more, and what is on its way arrives first
+          await page.evaluate(() => { window.fetch = () => Promise.reject(new Error("the test is over")); }).catch(() => {});
+          await soon(async () => assert.equal(page.saving.size, 0));
           await page.context().close();
         }
         await server.finish(watch.jobs);
