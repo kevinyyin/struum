@@ -15,6 +15,27 @@ def test_video_id_from_url_rejects(url):
     with pytest.raises(pipeline.PipelineError):
         pipeline.video_id_from_url(url)
 
+@pytest.mark.parametrize("refusals", [0, 1, 2])
+def test_a_refused_download_is_tried_once_more(refusals, tmp_path, monkeypatch):
+    import yt_dlp
+    tries = []
+    class Fake:
+        def __init__(self, opts): pass
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def download(self, urls):
+            tries.append(urls)
+            if len(tries) <= refusals:
+                raise yt_dlp.utils.DownloadError("HTTP Error 403: Forbidden")
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", Fake)
+    monkeypatch.setattr(pipeline.time, "sleep", lambda s: None)
+    if refusals == 2:
+        with pytest.raises(pipeline.PipelineError, match="could not be downloaded"):
+            pipeline.download("QDYfEBY9NM4", tmp_path)
+    else:
+        assert pipeline.download("QDYfEBY9NM4", tmp_path) == tmp_path / "audio.mp3"
+    assert len(tries) == min(refusals + 1, 2)
+
 def test_pick_video_prefers_length_match():
     c = [{"id": "live", "duration": 421, "title": "x"}, {"id": "album", "duration": 243, "title": "y"}]
     assert pipeline.pick_video(c, 240.0)["id"] == "album"

@@ -213,11 +213,15 @@ def download(video_id: str, dest: Path) -> Path:
     opts = {"quiet": True, "noprogress": True, "noplaylist": True, "format": "bestaudio/best",
             "outtmpl": str(dest / "audio.%(ext)s"),
             "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}]}
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([WATCH + video_id])
-    except yt_dlp.utils.DownloadError:
-        raise PipelineError("That video could not be downloaded.") from None
+    for again in (True, False):  # YouTube now and then refuses a file it gives out a moment later: ask once more, with a new link
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([WATCH + video_id])
+            break
+        except yt_dlp.utils.DownloadError:  # yt-dlp has printed why
+            if not again:
+                raise PipelineError("That video could not be downloaded.") from None
+            time.sleep(3)
     return dest / "audio.mp3"
 
 
